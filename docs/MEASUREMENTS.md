@@ -60,3 +60,36 @@ MiB cinsinden.
 - KWin altında aynı tablo (virtio-gpu / venus ya da llvmpipe).
 - Plasma'nın NVIDIA/Mesa kitaplıklarını paylaşınca gerçek PSS.
 - Saydam alana tıklamanın alttaki pencereye geçmesi.
+
+## 2026-12-18 · Tam arayüz (deneme kipi), geliştirme makinesi
+
+Aynı makine, yalnız NVIDIA sürücüsü (`VK_DRIVER_FILES`), `ro-pulse --demo` (örnek müzik, ses, bildirim,
+pano, cihaz olayları).
+
+| Durum | RSS | PSS | Kirli özel | CPU |
+|---|---|---|---|---|
+| Boşta (bu makinede KDE kaynakları yok) | 115 | 104 | 52 | %0 |
+| Müzik çalıyor, kompakt, kararlı | 117 | 106 | 30 | %0 |
+
+MiB cinsinden.
+
+### Görsel değişikliğin bedeli
+
+Ölçüm: müzik kompakt görünümünde yalnız ekolayzır çubuklarının yüksekliği değiştirildi.
+
+| Değişiklik sıklığı | CPU |
+|---|---|
+| Hiç (görünüm aynı kalıyor, güncelleme saniyede 8) | %1,3 |
+| Saniyede 1 | %6,5-10 |
+| Saniyede 2 | %17 |
+| Saniyede 8 | %14-15 |
+| Rune döngü animasyonu (her kare) | %15 |
+
+- Görünüm değişmeyen güncellemeler ucuz (~1,6 ms). **Ekranda bir şey değişince Rune ~65 ms CPU harcıyor**
+  (birkaç kare). GPU ya da CPU çizici, gölge ve yay animasyonu bunu değiştirmiyor.
+- Sonuç: Pulse'ta sürekli değişen öğe yok.
+  - Ekolayzır sabit: çalarken vurgu renginde, duraklatılmışken soluk.
+  - Kompakt zamanlayıcı dakikada bir değişiyor, son dakikada saniyede bir.
+  - Saniyelik güncelleme yalnız açık sayfalarda (müzik ilerlemesi, zamanlayıcı); bunlar kısa süre açık
+    kalıyor.
+- Rune'a bildirilecek bir bulgu; VM'de ve KWin altında tekrar ölçülmeli.

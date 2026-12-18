@@ -7,10 +7,11 @@
 //! arayüz  org.ro.Pulse
 //!   Reload()            ro-pulserc yeniden okunur
 //!   Toggle() Open() Close()
+//!   OpenPage(s)         music | notifications | weather | clipboard | timer
 //!   SetCovered(b)       etkin pencere ekranı kaplıyor mu (KWin betiği yedek yolu)
 //! ```
 
-use pulse_core::Event;
+use pulse_core::{Event, Page};
 use zbus::interface;
 
 use crate::{Control, Msg, Sink, log};
@@ -29,6 +30,19 @@ impl Service {
     }
     fn open(&self) {
         (self.sink)(Msg::Control(Control::Open));
+    }
+    /// "music", "notifications", "weather", "clipboard", "timer"
+    fn open_page(&self, page: &str) -> zbus::fdo::Result<()> {
+        let page = match page {
+            "music" => Page::Music,
+            "notifications" => Page::Notifications,
+            "weather" => Page::Weather,
+            "clipboard" => Page::Clipboard,
+            "timer" => Page::Timer,
+            other => return Err(zbus::fdo::Error::InvalidArgs(format!("bilinmeyen sayfa: {other}"))),
+        };
+        (self.sink)(Msg::Control(Control::OpenPage(page)));
+        Ok(())
     }
     fn close(&self) {
         (self.sink)(Msg::Control(Control::Close));

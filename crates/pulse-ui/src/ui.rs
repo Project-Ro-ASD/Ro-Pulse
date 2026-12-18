@@ -1,0 +1,302 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Adanın arayüz durumu: çekirdek + kaynak komutları + görsel önbellek + uyandırıcı.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use pulse_core::{Config, Expand, Page, Pulse, View};
+use pulse_sources::{Command, Control, Msg, Sources};
+use rune::{Image, ImageCache, OverlayHandle};
+
+use crate::sched::Sched;
+
+/// Önceden yüklenen simgeler (freedesktop adı → yedek adlar).
+pub const ICONS: &[(&str, &[&str])] = &[
+    ("play", &["media-playback-start-symbolic", "media-playback-start"]),
+    ("pause", &["media-playback-pause-symbolic", "media-playback-pause"]),
+    ("next", &["media-skip-forward-symbolic", "media-skip-forward"]),
+    ("prev", &["media-skip-backward-symbolic", "media-skip-backward"]),
+    ("vol", &["audio-volume-high-symbolic", "audio-volume-high"]),
+    ("mute", &["audio-volume-muted-symbolic", "audio-volume-muted"]),
+    ("mic", &["audio-input-microphone-symbolic", "audio-input-microphone"]),
+    ("micoff", &["microphone-sensitivity-muted-symbolic", "audio-input-microphone-muted"]),
+    ("sun", &["display-brightness-symbolic", "brightness-high", "display-brightness"]),
+    ("kbdlight", &["input-keyboard-brightness-symbolic", "input-keyboard"]),
+    ("kbd", &["input-keyboard-symbolic", "input-keyboard"]),
+    ("clip", &["edit-paste-symbolic", "edit-paste"]),
+    ("head", &["audio-headphones-symbolic", "audio-headphones"]),
+    ("speaker", &["audio-speakers-symbolic", "audio-speakers"]),
+    ("bell", &["preferences-desktop-notification-bell-symbolic", "notifications", "preferences-desktop-notification"]),
+    ("moon", &["notifications-disabled-symbolic", "notifications-disabled"]),
+    ("timer", &["chronometer-symbolic", "chronometer"]),
+    ("note", &["folder-music-symbolic", "audio-x-generic"]),
+    ("cloud", &["weather-few-clouds-symbolic", "weather-few-clouds"]),
+    ("x", &["window-close-symbolic", "window-close"]),
+    ("pin", &["pin-symbolic", "window-pin"]),
+    ("info", &["dialog-information-symbolic", "dialog-information"]),
+];
+
+pub struct Ui {
+    pub pulse: Pulse,
+    pub sources: Option<Sources>,
+    me: Option<OverlayHandle<Ui>>,
+    sched: Option<Sched>,
+    pub cache: Option<ImageCache>,
+    pub icons: HashMap<&'static str, Image>,
+    /// Bildirim uygulama simgeleri ve hava simgeleri (ad → görsel).
+    pub named: HashMap<String, Image>,
+    art_path: Option<PathBuf>,
+    /// (küçük kapak, bulanık zemin için çok küçük kapak)
+    pub art: Option<(Image, Image)>,
+    shown: bool,
+    hover_open_at: Option<Instant>,
+    hover_close_at: Option<Instant>,
+    weather_asked: bool,
+    /// Pano öğesine tıklanınca kısa süre "alındı".
+    pub taken: Option<(String, Instant)>,
+    pub cpu: bool,
+}
+
+impl Ui {
+    pub fn new(config: Config) -> Self {
+        Ui {
+            pulse: Pulse::new(config),
+            sources: None,
+            me: None,
+            sched: None,
+            cache: None,
+            icons: HashMap::new(),
+            named: HashMap::new(),
+            art_path: None,
+            art: None,
+            shown: false,
+            hover_open_at: None,
+            hover_close_at: None,
+            weather_asked: false,
+            taken: None,
+            cpu: false,
+        }
+    }
+
+    pub fn attach(&mut self, me: OverlayHandle<Ui>, sources: Sources) {
+        self.sched = Some(Sched::start(me.clone()));
+        self.me = Some(me);
+        self.sources = Some(sources);
+        self.after();
+    }
+
+    /// Overlay'in ilk kurulumu: görsel önbelleği ve simgeler.
+    pub fn setup(&mut self, waker: rune::Waker) {
+        let cache = ImageCache::new(waker);
+        for (key, names) in ICONS {
+            self.icons.insert(key, cache.themed_icon(names, None, 18.0, 2.0));
+        }
+        self.cache = Some(cache);
+    }
+
+    pub fn send(&self, cmd: Command) {
+        if let Some(s) = &self.sources {
+            s.send(cmd);
+        }
+    }
+
+    fn named_icon(&mut self, name: &str, size: f32) {
+        if name.is_empty() || self.named.contains_key(name) {
+            return;
+        }
+        if let Some(cache) = &self.cache {
+            let img = if name.starts_with('/') { cache.file(name, size, 2.0) } else { cache.themed_icon(&[name], None, size, 2.0) };
+            self.named.insert(name.to_owned(), img);
+        }
+    }
+
+    // ---------- gelen iletiler ----------
+
+    pub fn on_msg(&mut self, msg: Msg) {
+        let now = Instant::now();
+        match msg {
+            Msg::Event(e) => {
+                if let pulse_core::Event::Notified(n) = &e {
+                    let icon = n.icon.clone();
+                    self.named_icon(&icon, 32.0);
+                }
+                if let pulse_core::Event::WeatherLoaded(w) = &e {
+                    let icons: Vec<String> = std::iter::once(w.icon.clone()).chain(w.days.iter().map(|d| d.icon.clone())).collect();
+                    for i in icons {
+                        self.named_icon(&i, 32.0);
+                    }
+                }
+                self.pulse.apply(e, now);
+                self.sync_art();
+            }
+            Msg::Control(c) => match c {
+                Control::Reload => self.reload(),
+                Control::Toggle => {
+                    if self.pulse.is_open() {
+                        self.close();
+                    } else {
+                        self.open(None);
+                    }
+                }
+                Control::Open => self.open(None),
+                Control::OpenPage(page) => self.open(Some(page)),
+                Control::Close => self.close(),
+            },
+        }
+        self.after();
+    }
+
+    fn sync_art(&mut self) {
+        let path = self.pulse.music.as_ref().and_then(|m| m.art.clone());
+        if path == self.art_path {
+            return;
+        }
+        self.art_path = path.clone();
+        self.art = match (path, &self.cache) {
+            (Some(p), Some(cache)) => Some((cache.file(&p, 52.0, 2.0), cache.file(&p, 6.0, 1.0))),
+            _ => None,
+        };
+    }
+
+    fn reload(&mut self) {
+        // Hava konumu (rorc) değişmiş olabilir: önbelleği bırak, sayfa açılınca yeniden çekilsin.
+        if let Some(p) = pulse_sources::weather::cache_path() {
+            let _ = std::fs::remove_file(p);
+        }
+        self.pulse.weather = None;
+        self.pulse.weather_error = None;
+        self.weather_asked = false;
+        let config = Config::load();
+        let restart = config.modules != self.pulse.config.modules;
+        let geometry = config.position != self.pulse.config.position || config.size != self.pulse.config.size;
+        self.pulse.set_config(config);
+        if geometry {
+            if let Some(me) = &self.me {
+                crate::place(me, &self.pulse.config);
+            }
+        }
+        if restart {
+            // Modül kümesi değişti: kaynaklar yalnız açık modüller için başlatıldığından yeniden başla.
+            crate::restart();
+        }
+    }
+
+    // ---------- kullanıcı ----------
+
+    pub fn open(&mut self, page: Option<Page>) {
+        self.hover_open_at = None;
+        self.hover_close_at = None;
+        if self.pulse.open(page) {
+            if let Some(me) = &self.me {
+                if self.pulse.config.expand == Expand::Click {
+                    me.set_outside(Some(rune::OutsideArea { holes: vec![crate::island_hole(&self.pulse.config)], bands: [0.0; 4] }));
+                }
+            }
+        }
+        self.after();
+    }
+
+    pub fn close(&mut self) {
+        self.hover_open_at = None;
+        self.hover_close_at = None;
+        if self.pulse.close() {
+            self.weather_asked = false;
+            if let Some(me) = &self.me {
+                me.set_outside(None);
+            }
+        }
+        self.after();
+    }
+
+    pub fn press_island(&mut self) {
+        if self.pulse.view() == View::Notification {
+            self.pulse.dismiss_popup();
+            self.open(Some(Page::Notifications));
+        } else if !self.pulse.is_open() {
+            self.open(None);
+        }
+    }
+
+    pub fn hover(&mut self, over: bool) {
+        let now = Instant::now();
+        self.pulse.hold(over, now);
+        if over {
+            self.hover_close_at = None;
+            let transient = self.pulse.view().is_transient();
+            if self.pulse.config.expand == Expand::Hover && !self.pulse.is_open() && !transient {
+                self.hover_open_at = Some(now + Duration::from_millis(140));
+            }
+        } else {
+            self.hover_open_at = None;
+            if self.pulse.is_open() && self.pulse.config.expand == Expand::Hover {
+                self.hover_close_at = Some(now + Duration::from_millis(380));
+            }
+        }
+        self.after();
+    }
+
+    pub fn tick(&mut self) {
+        let now = Instant::now();
+        self.pulse.tick(now);
+        if self.hover_open_at.is_some_and(|t| t <= now) {
+            self.hover_open_at = None;
+            self.open(None);
+            return;
+        }
+        if self.hover_close_at.is_some_and(|t| t <= now) {
+            self.hover_close_at = None;
+            self.close();
+            return;
+        }
+        if self.taken.as_ref().is_some_and(|(_, t)| *t <= now) {
+            self.taken = None;
+        }
+        self.after();
+    }
+
+
+    pub fn take_clip(&mut self, text: String) {
+        self.send(Command::SetClipboard(text.clone()));
+        self.taken = Some((text, Instant::now() + Duration::from_millis(1100)));
+        self.after();
+    }
+
+    pub fn music_cmd(&mut self, cmd: Command) {
+        self.send(cmd);
+        self.pulse.touch(Instant::now());
+        self.after();
+    }
+
+    /// Her değişiklikten sonra: görünürlük, istekler, bir sonraki uyanma.
+    pub fn after(&mut self) {
+        let now = Instant::now();
+        let visible = self.pulse.visible();
+        if let Some(me) = &self.me {
+            if visible != self.shown {
+                if visible { me.show() } else { me.hide() }
+                self.shown = visible;
+            }
+        }
+        if self.pulse.view() == View::Open(Page::Weather) && !self.weather_asked {
+            self.weather_asked = true;
+            self.send(Command::FetchWeather);
+        }
+        let mut next = self.pulse.next_deadline(now);
+        let mut add = |t: Option<Instant>| {
+            if let Some(t) = t {
+                next = Some(next.map_or(t, |n| n.min(t)));
+            }
+        };
+        add(self.hover_open_at);
+        add(self.hover_close_at);
+        add(self.taken.as_ref().map(|(_, t)| *t));
+        // Açık müzik sayfasında ilerleme çubuğu saniyede bir.
+        if visible && self.pulse.view() == View::Open(Page::Music) && self.pulse.playing() {
+            add(Some(now + Duration::from_secs(1)));
+        }
+        if let Some(s) = &self.sched {
+            s.set(next);
+        }
+    }
+}

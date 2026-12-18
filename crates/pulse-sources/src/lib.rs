@@ -34,6 +34,8 @@ pub enum Control {
     Reload,
     Toggle,
     Open,
+    /// Belirli bir sayfayla aç (kısayollar ve deneme için).
+    OpenPage(pulse_core::Page),
     Close,
 }
 
@@ -67,10 +69,35 @@ impl Sources {
     pub fn send(&self, cmd: Command) {
         let _ = self.tx.try_send(cmd);
     }
+
+    /// Gerçek kaynaklar olmadan bir tutamak ve komutların düştüğü alıcı (deneme kipi için).
+    pub fn detached() -> (Sources, async_channel::Receiver<Command>) {
+        let (tx, rx) = async_channel::unbounded();
+        (Sources { tx }, rx)
+    }
 }
 
 pub(crate) fn log(source: &str, msg: impl std::fmt::Display) {
     eprintln!("ro-pulse [{source}]: {msg}");
+}
+
+/// Yalnız `org.ro.Pulse` denetim servisini başlatır (deneme kipi için).
+pub fn spawn_control(sink: Sink) {
+    std::thread::Builder::new()
+        .name("pulse-control".into())
+        .spawn(move || {
+            async_io::block_on(async {
+                match zbus::Connection::session().await {
+                    Ok(conn) => {
+                        // Bağlantı canlı kalmalı: serve'e kopyası gider.
+                        control::serve(conn.clone(), sink).await;
+                        std::future::pending::<()>().await;
+                    }
+                    Err(e) => log("dbus", e),
+                }
+            })
+        })
+        .expect("pulse-control iş parçacığı");
 }
 
 /// Açık modüllerin kaynaklarını başlatır.

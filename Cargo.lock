@@ -625,6 +625,8 @@ dependencies = [
 name = "pulse-ui"
 version = "0.1.0"
 dependencies = [
+ "pulse-core",
+ "pulse-sources",
  "rune",
 ]
 

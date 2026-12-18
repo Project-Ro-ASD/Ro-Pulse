@@ -59,7 +59,7 @@ pub fn parse(json: &str) -> Result<Weather, String> {
     serde_json::from_str::<WeatherJson>(json).map(Weather::from).map_err(|e| e.to_string())
 }
 
-fn cache_path() -> Option<PathBuf> {
+pub fn cache_path() -> Option<PathBuf> {
     crate::mpris::cache_dir().map(|d| d.join("weather.json"))
 }
 

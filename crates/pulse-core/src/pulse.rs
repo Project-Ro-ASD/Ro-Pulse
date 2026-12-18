@@ -282,12 +282,24 @@ impl Pulse {
         let mut next: Option<Instant> = self.transient.as_ref().and_then(|t| t.until);
         if let Some(t) = &self.timer {
             if t.running() {
-                let end = now + t.remaining(now);
+                let left = t.remaining(now);
+                let end = now + left;
                 next = Some(next.map_or(end, |n| n.min(end)));
-                let shows_digits = matches!(self.view(), View::Timer | View::Open(Page::Timer)) || self.bubble();
-                if shows_digits && self.visible() {
-                    let frac = t.remaining(now).subsec_nanos();
-                    let tick = now + Duration::from_nanos(if frac == 0 { 1_000_000_000 } else { u64::from(frac) });
+                // Rakamlar ekrandaysa: açık sayfada saniyede bir; kompakt ve baloncukta dakikada bir,
+                // son dakikada saniyede bir. Her görsel değişiklik CPU tuttuğundan gereksiz kare yok.
+                let page = self.view() == View::Open(Page::Timer);
+                let compact = self.view() == View::Timer || self.bubble();
+                if (page || compact) && self.visible() {
+                    let sub = left.subsec_nanos();
+                    let to_second = Duration::from_nanos(if sub == 0 { 1_000_000_000 } else { u64::from(sub) });
+                    let step = if page || left <= Duration::from_secs(60) {
+                        to_second
+                    } else {
+                        // Bir sonraki tam dakikaya (kalan süre 60'ın katına indiğinde).
+                        let secs = left.as_secs() % 60;
+                        to_second + Duration::from_secs(if secs == 0 { 59 } else { secs - 1 }.min(59))
+                    };
+                    let tick = now + step;
                     next = Some(next.map_or(tick, |n| n.min(tick)));
                 }
             }

@@ -24,3 +24,5 @@ full = ["rune/default"]
 
 [dependencies]
 rune = { workspace = true, default-features = false }
+pulse-core = { path = "../pulse-core" }
+pulse-sources = { path = "../pulse-sources" }
