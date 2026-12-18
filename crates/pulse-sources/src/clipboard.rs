@@ -11,6 +11,10 @@ use zbus::Proxy;
 use crate::{Command, Msg, Sink, log};
 
 pub async fn run(conn: zbus::Connection, sink: Sink, commands: async_channel::Receiver<Command>) {
+    if let Err(e) = crate::wait_for_name(&conn, "org.kde.klipper").await {
+        log("pano", e);
+        return;
+    }
     let klipper = match Proxy::new(&conn, "org.kde.klipper", "/klipper", "org.kde.klipper.klipper").await {
         Ok(p) => p,
         Err(e) => {

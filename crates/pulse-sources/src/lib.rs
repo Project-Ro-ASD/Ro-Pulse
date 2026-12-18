@@ -81,6 +81,23 @@ pub(crate) fn log(source: &str, msg: impl std::fmt::Display) {
     eprintln!("ro-pulse [{source}]: {msg}");
 }
 
+/// Bir D-Bus adının sahibi olana kadar bekler. Pulse oturumda Plasma'dan önce başlayabildiği için Klipper ve
+/// bildirim sunucusu gibi servisler gelene kadar beklenir (yoklama yok: NameOwnerChanged).
+pub(crate) async fn wait_for_name(conn: &zbus::Connection, name: &'static str) -> zbus::Result<()> {
+    use futures_lite::StreamExt;
+    let dbus = zbus::fdo::DBusProxy::new(conn).await?;
+    let mut changes = dbus.receive_name_owner_changed_with_args(&[(0, name)]).await?;
+    if dbus.name_has_owner(zbus::names::BusName::from_static_str(name)?).await? {
+        return Ok(());
+    }
+    while let Some(sig) = changes.next().await {
+        if sig.args().is_ok_and(|a| a.new_owner().is_some()) {
+            return Ok(());
+        }
+    }
+    Ok(())
+}
+
 /// Yalnız `org.ro.Pulse` denetim servisini başlatır (deneme kipi için).
 pub fn spawn_control(sink: Sink) {
     std::thread::Builder::new()

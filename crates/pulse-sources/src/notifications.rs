@@ -94,6 +94,10 @@ pub async fn run(conn: zbus::Connection, sink: Sink, commands: async_channel::Re
         log("bildirim", format!("/NotificationWatcher yayımlanamadı: {e}"));
         return;
     }
+    if let Err(e) = crate::wait_for_name(&conn, DEST).await {
+        log("bildirim", e);
+        return;
+    }
     let manager = match Proxy::new(&conn, DEST, PATH, "org.kde.NotificationManager").await {
         Ok(p) => p,
         Err(e) => {
@@ -105,6 +109,24 @@ pub async fn run(conn: zbus::Connection, sink: Sink, commands: async_channel::Re
         log("bildirim", format!("Plasma bildirim sunucusuna izleyici olarak kaydolunamadı: {e}"));
     }
     let notifications = Proxy::new(&conn, DEST, PATH, "org.freedesktop.Notifications").await.ok();
+
+    // Plasma yeniden başlarsa izleyici kaydı kaybolur: yeni sahibe yeniden kaydol.
+    let reregister = {
+        let conn = conn.clone();
+        async move {
+            let Ok(dbus) = zbus::fdo::DBusProxy::new(&conn).await else { return };
+            let Ok(mut changes) = dbus.receive_name_owner_changed_with_args(&[(0, DEST)]).await else { return };
+            while let Some(sig) = changes.next().await {
+                if sig.args().is_ok_and(|a| a.new_owner().is_some()) {
+                    if let Ok(m) = Proxy::new(&conn, DEST, PATH, "org.kde.NotificationManager").await {
+                        if let Err(e) = m.call_method("RegisterWatcher", &()).await {
+                            log("bildirim", format!("yeniden kayıt olmadı: {e}"));
+                        }
+                    }
+                }
+            }
+        }
+    };
 
     // Kapanan bildirimler.
     let closed = {
@@ -176,7 +198,7 @@ pub async fn run(conn: zbus::Connection, sink: Sink, commands: async_channel::Re
         }
     };
 
-    futures_lite::future::zip(futures_lite::future::zip(closed, dnd), cmds).await;
+    futures_lite::future::zip(futures_lite::future::zip(closed, dnd), futures_lite::future::zip(cmds, reregister)).await;
 }
 
 #[cfg(test)]
