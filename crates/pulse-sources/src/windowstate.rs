@@ -6,11 +6,12 @@
 //! (başka bir kompozitör ya da izin yok) bu kaynak kapanır; yedek yol KWin betiğidir
 //! (`kwin/`, `org.ro.Pulse.SetCovered`).
 //!
-//! "Ekranı kaplıyor" = etkin pencere büyütülmüş ya da tam ekran ve küçültülmemiş.
+//! Durum (karar 2026-12-18, VM testi): büyütülmüş pencere ekranı kaplıyor sayılmaz; yalnız etkin pencere
+//! tam ekransa ada gizlenir. Tam ekrandaki pencere oyunsa ada hiç gelmez (bkz. [`is_game`]).
 
 use std::collections::HashMap;
 
-use pulse_core::Event;
+use pulse_core::{Event, Screen};
 use wayland_client::protocol::wl_registry;
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
 use wayland_protocols_plasma::plasma_window_management::client::{org_kde_plasma_window, org_kde_plasma_window_management};
@@ -19,35 +20,73 @@ use crate::{Msg, Sink};
 
 const ACTIVE: u32 = 1 << 0;
 const MINIMIZED: u32 = 1 << 1;
-const MAXIMIZED: u32 = 1 << 2;
 const FULLSCREEN: u32 = 1 << 3;
+
+#[derive(Default)]
+struct Window {
+    flags: u32,
+    app_id: String,
+    pid: Option<u32>,
+}
 
 struct App {
     sink: Sink,
+    game_apps: Vec<String>,
     manager: Option<org_kde_plasma_window_management::OrgKdePlasmaWindowManagement>,
-    states: HashMap<u32, u32>,
-    covered: Option<bool>,
+    windows: HashMap<u32, Window>,
+    screen: Option<Screen>,
 }
 
 impl App {
     fn update(&mut self) {
-        let covered = self
-            .states
-            .values()
-            .any(|s| s & ACTIVE != 0 && s & MINIMIZED == 0 && s & (MAXIMIZED | FULLSCREEN) != 0);
-        if self.covered != Some(covered) {
-            self.covered = Some(covered);
-            (self.sink)(Msg::Event(Event::Covered(covered)));
+        let screen = match self.windows.values().find(|w| w.flags & ACTIVE != 0 && w.flags & MINIMIZED == 0 && w.flags & FULLSCREEN != 0) {
+            None => Screen::Normal,
+            Some(w) if is_game(&w.app_id, w.pid, &self.game_apps) => Screen::Game,
+            Some(_) => Screen::Fullscreen,
+        };
+        if self.screen != Some(screen) {
+            self.screen = Some(screen);
+            (self.sink)(Msg::Event(Event::Screen(screen)));
         }
     }
 }
 
-pub fn run(sink: Sink) -> Result<(), String> {
+/// Tam ekrandaki pencere oyun mu.
+///
+/// - Kullanıcının listesi (`ro-pulserc` → `GameApps`),
+/// - Steam (`steam_app_*` kimliği, süreç ortamında sıfırdan farklı `SteamAppId` / `SteamGameId`),
+/// - gamescope, Wine / Proton (`*.exe` kimliği, `wine`/`proton` ikilisi), Lutris ve Heroic oyunları.
+pub fn is_game(app_id: &str, pid: Option<u32>, extra: &[String]) -> bool {
+    let id = app_id.to_ascii_lowercase();
+    if extra.iter().any(|g| g.eq_ignore_ascii_case(app_id)) {
+        return true;
+    }
+    if id.starts_with("steam_app_") || id.contains("gamescope") || id.ends_with(".exe") {
+        return true;
+    }
+    let Some(pid) = pid else { return false };
+    if let Ok(env) = std::fs::read(format!("/proc/{pid}/environ")) {
+        for var in env.split(|b| *b == 0) {
+            let var = String::from_utf8_lossy(var);
+            if let Some((k, v)) = var.split_once('=') {
+                let game_var = matches!(k, "SteamAppId" | "SteamGameId" | "LUTRIS_GAME_UUID" | "HEROIC_APP_NAME");
+                if game_var && !v.is_empty() && v != "0" {
+                    return true;
+                }
+            }
+        }
+    }
+    let exe = std::fs::read_link(format!("/proc/{pid}/exe")).map(|p| p.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    let name = exe.rsplit('/').next().unwrap_or("");
+    name.starts_with("wine") || name.contains("proton") || name.contains("gamescope")
+}
+
+pub fn run(sink: Sink, game_apps: Vec<String>) -> Result<(), String> {
     let conn = Connection::connect_to_env().map_err(|e| e.to_string())?;
     let mut queue = conn.new_event_queue();
     let qh = queue.handle();
     conn.display().get_registry(&qh, ());
-    let mut app = App { sink, manager: None, states: HashMap::new(), covered: None };
+    let mut app = App { sink, game_apps, manager: None, windows: HashMap::new(), screen: None };
     queue.roundtrip(&mut app).map_err(|e| e.to_string())?;
     if app.manager.is_none() {
         return Err("org_kde_plasma_window_management yok".into());
@@ -106,15 +145,38 @@ impl Dispatch<org_kde_plasma_window::OrgKdePlasmaWindow, u32> for App {
         use org_kde_plasma_window::Event as E;
         match event {
             E::StateChanged { flags } => {
-                app.states.insert(*id, flags);
+                app.windows.entry(*id).or_default().flags = flags;
+                app.update();
+            }
+            E::AppIdChanged { app_id } => {
+                app.windows.entry(*id).or_default().app_id = app_id;
+                app.update();
+            }
+            E::PidChanged { pid } => {
+                app.windows.entry(*id).or_default().pid = Some(pid);
                 app.update();
             }
             E::Unmapped => {
-                app.states.remove(id);
+                app.windows.remove(id);
                 window.destroy();
                 app.update();
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_game;
+
+    #[test]
+    fn oyun_kimlikleri() {
+        assert!(is_game("steam_app_570", None, &[]));
+        assert!(is_game("eldenring.exe", None, &[]));
+        assert!(is_game("gamescope", None, &[]));
+        assert!(is_game("org.kde.kpat", None, &["org.kde.kpat".into()]));
+        assert!(!is_game("firefox", None, &[]));
+        assert!(!is_game("org.mozilla.firefox", Some(std::process::id()), &[]), "test sürecinin ortamı oyun değil");
     }
 }

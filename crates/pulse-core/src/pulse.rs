@@ -14,7 +14,7 @@
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::config::{Config, Fullscreen, Idle};
-use crate::event::{Device, Event, Music, Notification, Playback, Urgency, Weather};
+use crate::event::{Device, Event, Music, Notification, Playback, Screen, Urgency, Weather};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Page {
@@ -161,7 +161,7 @@ pub struct Pulse {
     clipboard_seen: bool,
 
     pub device: Option<Device>,
-    pub covered: bool,
+    pub screen: Screen,
     pub weather: Option<Weather>,
     pub weather_error: Option<String>,
     pub timer: Option<Timer>,
@@ -191,7 +191,7 @@ impl Pulse {
             clipboard: Vec::new(),
             clipboard_seen: false,
             device: None,
-            covered: false,
+            screen: Screen::Normal,
             weather: None,
             weather_error: None,
             timer: None,
@@ -266,12 +266,14 @@ impl Pulse {
     /// Ada görünür mü. Görünmüyorsa yüzey eşlenmez, hiç çizim yapılmaz.
     pub fn visible(&self) -> bool {
         let view = self.view();
-        if self.covered {
-            match self.config.fullscreen {
+        match self.screen {
+            Screen::Game => return false,
+            Screen::Fullscreen => match self.config.fullscreen {
                 Fullscreen::Never => return false,
                 Fullscreen::Peek if !view.is_transient() && !self.open => return false,
                 _ => {}
-            }
+            },
+            Screen::Normal => {}
         }
         !(view == View::Idle && self.config.idle == Idle::Hide && self.unread == 0 && !self.dnd)
     }
@@ -305,6 +307,11 @@ impl Pulse {
             }
         }
         next
+    }
+
+    /// Tam ekranda ada gizliyken üst kenardaki ince yakalama bölgesi gerekir mi (bekletince açılır).
+    pub fn hot_zone(&self) -> bool {
+        self.screen == Screen::Fullscreen && self.config.fullscreen != Fullscreen::Never && !self.visible()
     }
 
     /// Müzik ve zamanlayıcı birlikteyse zamanlayıcı yan baloncukta durur.
@@ -425,11 +432,18 @@ impl Pulse {
                 }
                 _ => false,
             },
-            Event::Covered(c) => {
-                let changed = self.covered != c;
-                self.covered = c;
+            Event::Screen(sc) => {
+                let changed = self.screen != sc;
+                self.screen = sc;
+                if sc == Screen::Game {
+                    // Oyun başladı: açık ada ve anlık olay kapanır.
+                    self.open = false;
+                    self.transient = None;
+                    self.popup = None;
+                }
                 changed
             }
+            Event::Covered(c) => self.apply(Event::Screen(if c { Screen::Fullscreen } else { Screen::Normal }), now),
             Event::WeatherLoaded(w) => {
                 self.weather = Some(w);
                 self.weather_error = None;
@@ -527,7 +541,12 @@ impl Pulse {
     /// seçiliyse açılmaz.
     pub fn open(&mut self, page: Option<Page>) -> bool {
         let pages = self.pages();
-        if pages.is_empty() || (self.covered && self.config.fullscreen == Fullscreen::Never) {
+        let blocked = match self.screen {
+            Screen::Game => true,
+            Screen::Fullscreen => self.config.fullscreen == Fullscreen::Never,
+            Screen::Normal => false,
+        };
+        if pages.is_empty() || blocked {
             return false;
         }
         if let Some(t) = &self.transient {
@@ -615,7 +634,7 @@ impl Pulse {
             return;
         }
         self.timer = Some(Timer::new(total, now));
-        if self.covered && self.config.fullscreen == Fullscreen::Peek {
+        if self.screen == Screen::Fullscreen && self.config.fullscreen == Fullscreen::Peek {
             self.flash(View::Timer, now);
         }
     }
@@ -795,6 +814,28 @@ mod tests {
         assert!(!p.visible());
         p.apply(Event::DoNotDisturb(true), t);
         assert!(p.visible(), "rahatsız etme göstergesi için görünür kalır");
+    }
+
+    #[test]
+    fn oyunda_hic_gelmez_tam_ekranda_bekletince_acilir() {
+        let t = Instant::now();
+        let mut p = Pulse::new(Config::default());
+        p.apply(Event::Screen(Screen::Fullscreen), t);
+        assert!(!p.visible());
+        assert!(p.hot_zone());
+        p.apply(Event::Volume(5), t);
+        assert!(p.visible(), "tam ekranda olay kısa iner");
+        p.tick(ms(t, 5000));
+        assert!(p.open(None));
+        assert!(p.visible());
+        p.close();
+        p.apply(Event::Screen(Screen::Game), t);
+        assert!(!p.hot_zone());
+        p.apply(Event::Volume(6), t);
+        assert!(!p.visible(), "oyunda olay da gelmez");
+        assert!(!p.open(None));
+        p.apply(Event::Screen(Screen::Normal), t);
+        assert!(p.visible());
     }
 
     #[test]

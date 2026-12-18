@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use pulse_core::{Config, Expand, Page, Pulse, View};
 use pulse_sources::{Command, Control, Msg, Sources};
-use rune::{Image, ImageCache, OverlayHandle};
+use rune::{Cx, El, Image, ImageCache, OverlayHandle, el};
 
 use crate::sched::Sched;
 
@@ -37,6 +37,18 @@ pub const ICONS: &[(&str, &[&str])] = &[
     ("info", &["dialog-information-symbolic", "dialog-information"]),
 ];
 
+/// Tam ekranda üst kenardaki ince yakalama bölgesi: imleç burada bekletilince ada açılır.
+pub struct Hot {
+    pub main: OverlayHandle<Ui>,
+}
+
+pub fn hot_view(_: &Hot, _: &mut Cx<Hot>) -> El {
+    el().key("hot").w_full().h_full().hit().on_hover_change(|h: &mut Hot, over, _| h.main.update(move |s, _| s.hot_hover(over)))
+}
+
+/// Üst kenarda bekletme süresi (yanlışlıkla açılmasın).
+const HOT_DWELL: Duration = Duration::from_millis(400);
+
 pub struct Ui {
     pub pulse: Pulse,
     pub sources: Option<Sources>,
@@ -56,6 +68,9 @@ pub struct Ui {
     /// Pano öğesine tıklanınca kısa süre "alındı".
     pub taken: Option<(String, Instant)>,
     pub cpu: bool,
+    hot: Option<OverlayHandle<Hot>>,
+    hot_shown: bool,
+    hot_open_at: Option<Instant>,
 }
 
 impl Ui {
@@ -76,12 +91,16 @@ impl Ui {
             weather_asked: false,
             taken: None,
             cpu: false,
+            hot: None,
+            hot_shown: false,
+            hot_open_at: None,
         }
     }
 
-    pub fn attach(&mut self, me: OverlayHandle<Ui>, sources: Sources) {
+    pub fn attach(&mut self, me: OverlayHandle<Ui>, hot: OverlayHandle<Hot>, sources: Sources) {
         self.sched = Some(Sched::start(me.clone()));
         self.me = Some(me);
+        self.hot = Some(hot);
         self.sources = Some(sources);
         self.after();
     }
@@ -168,7 +187,7 @@ impl Ui {
         self.pulse.weather_error = None;
         self.weather_asked = false;
         let config = Config::load();
-        let restart = config.modules != self.pulse.config.modules;
+        let restart = config.modules != self.pulse.config.modules || config.game_apps != self.pulse.config.game_apps;
         let geometry = config.position != self.pulse.config.position || config.size != self.pulse.config.size;
         self.pulse.set_config(config);
         if geometry {
@@ -236,9 +255,23 @@ impl Ui {
         self.after();
     }
 
+    /// İmleç tam ekrandaki yakalama bölgesine girdi ya da çıktı.
+    pub fn hot_hover(&mut self, over: bool) {
+        self.hot_open_at = (over && self.pulse.hot_zone()).then(|| Instant::now() + HOT_DWELL);
+        self.after();
+    }
+
     pub fn tick(&mut self) {
         let now = Instant::now();
         self.pulse.tick(now);
+        if self.hot_open_at.is_some_and(|t| t <= now) {
+            self.hot_open_at = None;
+            self.open(None);
+            // İmleç kenarda kaldı, adaya inmedi: kısa süre sonra kapan.
+            self.hover_close_at = Some(now + Duration::from_millis(1500));
+            self.after();
+            return;
+        }
         if self.hover_open_at.is_some_and(|t| t <= now) {
             self.hover_open_at = None;
             self.open(None);
@@ -278,6 +311,16 @@ impl Ui {
                 self.shown = visible;
             }
         }
+        let hot = self.pulse.hot_zone();
+        if let Some(h) = &self.hot {
+            if hot != self.hot_shown {
+                if hot { h.show() } else { h.hide() }
+                self.hot_shown = hot;
+            }
+        }
+        if !hot {
+            self.hot_open_at = None;
+        }
         if self.pulse.view() == View::Open(Page::Weather) && !self.weather_asked {
             self.weather_asked = true;
             self.send(Command::FetchWeather);
@@ -290,6 +333,7 @@ impl Ui {
         };
         add(self.hover_open_at);
         add(self.hover_close_at);
+        add(self.hot_open_at);
         add(self.taken.as_ref().map(|(_, t)| *t));
         // Açık müzik sayfasında ilerleme çubuğu saniyede bir.
         if visible && self.pulse.view() == View::Open(Page::Music) && self.pulse.playing() {

@@ -80,16 +80,26 @@ fn main() {
     if cpu {
         spec = spec.renderer(rune::RendererKind::Cpu);
     }
-    let modules = config.modules;
+    let source_config = config.clone();
     let mut ui = Ui::new(config);
     ui.cpu = cpu;
     let overlay = app.overlay(spec, ui);
 
+    // Tam ekranda üst kenardaki yakalama bölgesi (gizliyken açılır, bkz. Ui::hot_hover).
+    let hot = app.overlay(
+        OverlaySpec::new("ro-pulse-hot", (360.0, 2.0), ui::hot_view)
+            .align(align)
+            .inset(inset)
+            .interactive(true)
+            .options(OverlayOptions { input: OverlayInput::All, ..OverlayOptions::default() }),
+        ui::Hot { main: overlay.clone() },
+    );
+
     let handle = overlay.clone();
     let sink: pulse_sources::Sink = Arc::new(move |msg| handle.update(move |s, _| s.on_msg(msg)));
-    let sources = if demo { demo::spawn(sink) } else { pulse_sources::spawn(modules, sink) };
+    let sources = if demo { demo::spawn(sink) } else { pulse_sources::spawn(&source_config, sink) };
     let me = overlay.clone();
-    overlay.update(move |s, _| s.attach(me, sources));
+    overlay.update(move |s, _| s.attach(me, hot, sources));
 
     app.run();
 }

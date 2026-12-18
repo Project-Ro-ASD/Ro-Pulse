@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use pulse_core::{Event, Modules};
+use pulse_core::{Config, Event};
 
 mod bluetooth;
 mod clipboard;
@@ -118,7 +118,9 @@ pub fn spawn_control(sink: Sink) {
 }
 
 /// Açık modüllerin kaynaklarını başlatır.
-pub fn spawn(modules: Modules, sink: Sink) -> Sources {
+pub fn spawn(config: &Config, sink: Sink) -> Sources {
+    let modules = config.modules;
+    let game_apps = config.game_apps.clone();
     let (tx, rx) = async_channel::unbounded::<Command>();
 
     if modules.music || modules.notifications || modules.osd || modules.clipboard || modules.weather || modules.bluetooth {
@@ -137,7 +139,7 @@ pub fn spawn(modules: Modules, sink: Sink) -> Sources {
         std::thread::Builder::new()
             .name("pulse-windows".into())
             .spawn(move || {
-                if let Err(e) = windowstate::run(sink) {
+                if let Err(e) = windowstate::run(sink, game_apps) {
                     log("pencere", format!("Plasma pencere protokolü kullanılamıyor ({e}); tam ekran algılama KWin betiğine kalıyor"));
                 }
             })
@@ -147,7 +149,7 @@ pub fn spawn(modules: Modules, sink: Sink) -> Sources {
     Sources { tx }
 }
 
-async fn run_dbus(ex: Arc<async_executor::Executor<'static>>, modules: Modules, sink: Sink, rx: async_channel::Receiver<Command>) {
+async fn run_dbus(ex: Arc<async_executor::Executor<'static>>, modules: pulse_core::Modules, sink: Sink, rx: async_channel::Receiver<Command>) {
     let session = match zbus::Connection::session().await {
         Ok(c) => c,
         Err(e) => {

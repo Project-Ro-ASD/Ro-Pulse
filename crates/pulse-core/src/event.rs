@@ -90,6 +90,18 @@ pub struct Weather {
     pub fetched: u64,
 }
 
+/// Etkin pencerenin ekranla ilişkisi.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Screen {
+    /// Pencere yok, küçük ya da büyütülmüş pencere: ada normal davranır.
+    #[default]
+    Normal,
+    /// Tam ekran (tarayıcı, video…): ada gizlenir; olayda kısa iner, üst kenarda bekletince açılır.
+    Fullscreen,
+    /// Tam ekran oyun: ada hiç gelmez.
+    Game,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     // Müzik
@@ -120,7 +132,9 @@ pub enum Event {
     DeviceConnected(Device),
     DeviceBattery(String, u8),
 
-    // Pencere durumu: etkin pencere ekranı kaplıyor mu.
+    // Pencere durumu.
+    Screen(Screen),
+    /// Eski arayüz (KWin betiği): `true` = tam ekran.
     Covered(bool),
 
     // Hava

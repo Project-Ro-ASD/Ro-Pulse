@@ -110,6 +110,9 @@ pub struct Config {
     /// Ses göstergesinde müzik varken parça denetimleri.
     pub volume_music_controls: bool,
     pub modules: Modules,
+    /// Oyun sayılacak ek uygulama kimlikleri (tam ekranda ada hiç gelmez). Steam/Proton, Wine ve gamescope
+    /// kendiliğinden tanınır.
+    pub game_apps: Vec<String>,
 }
 
 impl Default for Config {
@@ -128,6 +131,7 @@ impl Default for Config {
             duration: Duration::default(),
             volume_music_controls: true,
             modules: Modules::default(),
+            game_apps: Vec::new(),
         }
     }
 }
@@ -162,6 +166,10 @@ impl Config {
                 timer: m("Timer", d.modules.timer),
                 bluetooth: m("Bluetooth", d.modules.bluetooth),
             },
+            game_apps: ini
+                .get(GENERAL, "GameApps")
+                .map(|v| v.split(',').map(|a| a.trim().to_owned()).filter(|a| !a.is_empty()).collect())
+                .unwrap_or_default(),
         }
     }
 
@@ -187,6 +195,9 @@ impl Config {
         ini.set(MODULES, "Weather", b(self.modules.weather));
         ini.set(MODULES, "Timer", b(self.modules.timer));
         ini.set(MODULES, "Bluetooth", b(self.modules.bluetooth));
+        if !self.game_apps.is_empty() {
+            ini.set(GENERAL, "GameApps", self.game_apps.join(","));
+        }
         ini
     }
 

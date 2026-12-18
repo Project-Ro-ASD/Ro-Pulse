@@ -6,13 +6,13 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use pulse_core::Modules;
+use pulse_core::Config;
 use pulse_sources::{Command, Msg};
 
 fn main() {
     let secs: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(15);
     let sources = pulse_sources::spawn(
-        Modules::default(),
+        &Config::default(),
         Arc::new(|m: Msg| match m {
             Msg::Event(e) => println!("olay: {e:?}"),
             Msg::Control(c) => println!("denetim: {c:?}"),

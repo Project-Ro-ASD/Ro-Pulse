@@ -81,6 +81,15 @@ karar verir; arayüz yalnız çizer. Böylece kaynaklar ve arayüz ayrı ayrı t
 - **Neden bu depoda:** Ro-KDE-KWin ve Ro-KDE-Plasma-Workspace, KDE kaynağını Ro yamalarıyla yeniden derleyen
   depolardır. Bu parça bir yama değil, yeni koddur.
 
+### Ekranı kaplayan pencere (karar 2026-12-18, VM testinden sonra)
+
+- **Büyütülmüş pencere** ekranı kaplıyor sayılmaz; ada normal görünür (müzik dahil).
+- **Tam ekran** (tarayıcı, video): ada gizlenir; olay gelince kısa süre iner ("Ekranı kaplayan pencerede" ayarı),
+  imleç üst kenarda 0,4 sn bekletilince açılır (üst kenarda 360 × 2 pt'lik ayrı bir yakalama yüzeyi).
+- **Tam ekran oyun:** ada hiç gelmez; olaylar da inmez. Oyun: `steam_app_*`, `*.exe`, gamescope kimlikleri; süreç
+  ortamında `SteamAppId`/`SteamGameId`/Lutris/Heroic değişkenleri; Wine/Proton ikilisi; `ro-pulserc`
+  `[General] GameApps=` listesi.
+
 ## 6. Hava durumu (karar 2026-12-18)
 
 - `ro-pulse-weather`: KDE'nin hava motorunu (`plasma5support`, `weather` motoru) kullanan küçük bir C++
