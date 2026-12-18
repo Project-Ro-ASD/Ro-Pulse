@@ -1,0 +1,311 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Ayarlar: `ro-pulserc`.
+//!
+//! Okuma sırası: `$XDG_CONFIG_DIRS` (öntanımlı `/etc/xdg`) içindeki `ro-pulserc` dağıtım varsayılanları, sonra
+//! `$XDG_CONFIG_HOME/ro-pulserc` (öntanımlı `~/.config/ro-pulserc`). Kullanıcı dosyası üstte kalır.
+//! Sistem Ayarları sayfası (KCM) aynı anahtarları yazar; anahtar adları `docs/CONFIG.md`'de.
+
+use std::path::PathBuf;
+
+use crate::ini::Ini;
+
+macro_rules! choice {
+    ($(#[$m:meta])* $name:ident { $($var:ident = $key:literal),+ $(,)? } default $def:ident) => {
+        $(#[$m])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum $name { $($var),+ }
+        impl $name {
+            pub const ALL: &'static [$name] = &[$($name::$var),+];
+            pub fn key(self) -> &'static str { match self { $($name::$var => $key),+ } }
+            pub fn from_key(s: &str) -> Option<Self> {
+                match s.trim().to_ascii_lowercase().as_str() { $($key => Some($name::$var),)+ _ => None }
+            }
+        }
+        impl Default for $name { fn default() -> Self { $name::$def } }
+    };
+}
+
+choice!(
+    /// Adanın zemini.
+    Surface { Black = "black", Gray = "gray", Glass = "glass", Accent = "accent", Ro = "ro" } default Black
+);
+choice!(
+    /// Vurgu rengi. `System`, sistemin vurgu rengini (kdeglobals) izler.
+    Accent { Blue = "blue", Green = "green", Orange = "orange", Purple = "purple", Pink = "pink", System = "system" } default Blue
+);
+choice!(
+    /// Müzik çalarken albüm kapağının adanın arkasına yayılması.
+    Art { Off = "off", Blur = "blur", Vivid = "vivid" } default Blur
+);
+choice!(Shape { Pill = "pill", Soft = "soft" } default Pill);
+choice!(Size { Small = "s", Normal = "m", Large = "l" } default Normal);
+choice!(Position { Left = "left", Center = "center", Right = "right" } default Center);
+choice!(
+    /// Boştayken (gösterilecek bir şey yokken) ada.
+    Idle { Show = "show", Hide = "hide" } default Show
+);
+choice!(
+    /// Etkin pencere ekranı kaplarken (büyütülmüş ya da tam ekran) ada.
+    Fullscreen { Show = "show", Peek = "peek", Never = "never" } default Peek
+);
+choice!(Expand { Hover = "hover", Click = "click" } default Hover);
+choice!(Animation { Spring = "spring", Smooth = "smooth", Off = "off" } default Spring);
+choice!(
+    /// Anlık olayların ekranda kalma süresi çarpanı.
+    Duration { Short = "s", Normal = "m", Long = "l" } default Normal
+);
+
+impl Size {
+    pub fn scale(self) -> f32 {
+        match self {
+            Size::Small => 0.875,
+            Size::Normal => 1.0,
+            Size::Large => 1.125,
+        }
+    }
+}
+
+impl Duration {
+    pub fn factor(self) -> f32 {
+        match self {
+            Duration::Short => 0.6,
+            Duration::Normal => 1.0,
+            Duration::Long => 1.6,
+        }
+    }
+}
+
+/// Modüller. Kapalı modül hiçbir sinyale abone olmaz, sekmesi görünmez.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Modules {
+    pub music: bool,
+    pub notifications: bool,
+    /// Ses, mikrofon, parlaklık ve klavye düzeni göstergeleri.
+    pub osd: bool,
+    pub clipboard: bool,
+    pub weather: bool,
+    pub timer: bool,
+    pub bluetooth: bool,
+}
+
+impl Default for Modules {
+    fn default() -> Self {
+        Modules { music: true, notifications: true, osd: true, clipboard: true, weather: true, timer: true, bluetooth: true }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Config {
+    pub surface: Surface,
+    pub accent: Accent,
+    pub art: Art,
+    pub shape: Shape,
+    pub size: Size,
+    pub position: Position,
+    pub idle: Idle,
+    pub fullscreen: Fullscreen,
+    pub expand: Expand,
+    pub animation: Animation,
+    pub duration: Duration,
+    /// Ses göstergesinde müzik varken parça denetimleri.
+    pub volume_music_controls: bool,
+    pub modules: Modules,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            surface: Surface::default(),
+            accent: Accent::default(),
+            art: Art::default(),
+            shape: Shape::default(),
+            size: Size::default(),
+            position: Position::default(),
+            idle: Idle::default(),
+            fullscreen: Fullscreen::default(),
+            expand: Expand::default(),
+            animation: Animation::default(),
+            duration: Duration::default(),
+            volume_music_controls: true,
+            modules: Modules::default(),
+        }
+    }
+}
+
+const GENERAL: &str = "General";
+const MODULES: &str = "Modules";
+
+impl Config {
+    pub fn from_ini(ini: &Ini) -> Self {
+        let d = Config::default();
+        let g = |k: &str| ini.get(GENERAL, k);
+        let m = |k: &str, def: bool| ini.bool(MODULES, k).unwrap_or(def);
+        Config {
+            surface: g("Surface").and_then(Surface::from_key).unwrap_or(d.surface),
+            accent: g("Accent").and_then(Accent::from_key).unwrap_or(d.accent),
+            art: g("AlbumArt").and_then(Art::from_key).unwrap_or(d.art),
+            shape: g("Shape").and_then(Shape::from_key).unwrap_or(d.shape),
+            size: g("Size").and_then(Size::from_key).unwrap_or(d.size),
+            position: g("Position").and_then(Position::from_key).unwrap_or(d.position),
+            idle: g("Idle").and_then(Idle::from_key).unwrap_or(d.idle),
+            fullscreen: g("Fullscreen").and_then(Fullscreen::from_key).unwrap_or(d.fullscreen),
+            expand: g("Expand").and_then(Expand::from_key).unwrap_or(d.expand),
+            animation: g("Animation").and_then(Animation::from_key).unwrap_or(d.animation),
+            duration: g("EventDuration").and_then(Duration::from_key).unwrap_or(d.duration),
+            volume_music_controls: ini.bool(GENERAL, "VolumeMusicControls").unwrap_or(d.volume_music_controls),
+            modules: Modules {
+                music: m("Music", d.modules.music),
+                notifications: m("Notifications", d.modules.notifications),
+                osd: m("Osd", d.modules.osd),
+                clipboard: m("Clipboard", d.modules.clipboard),
+                weather: m("Weather", d.modules.weather),
+                timer: m("Timer", d.modules.timer),
+                bluetooth: m("Bluetooth", d.modules.bluetooth),
+            },
+        }
+    }
+
+    pub fn to_ini(&self) -> Ini {
+        let mut ini = Ini::default();
+        let b = |v: bool| if v { "true" } else { "false" };
+        ini.set(GENERAL, "Surface", self.surface.key());
+        ini.set(GENERAL, "Accent", self.accent.key());
+        ini.set(GENERAL, "AlbumArt", self.art.key());
+        ini.set(GENERAL, "Shape", self.shape.key());
+        ini.set(GENERAL, "Size", self.size.key());
+        ini.set(GENERAL, "Position", self.position.key());
+        ini.set(GENERAL, "Idle", self.idle.key());
+        ini.set(GENERAL, "Fullscreen", self.fullscreen.key());
+        ini.set(GENERAL, "Expand", self.expand.key());
+        ini.set(GENERAL, "Animation", self.animation.key());
+        ini.set(GENERAL, "EventDuration", self.duration.key());
+        ini.set(GENERAL, "VolumeMusicControls", b(self.volume_music_controls));
+        ini.set(MODULES, "Music", b(self.modules.music));
+        ini.set(MODULES, "Notifications", b(self.modules.notifications));
+        ini.set(MODULES, "Osd", b(self.modules.osd));
+        ini.set(MODULES, "Clipboard", b(self.modules.clipboard));
+        ini.set(MODULES, "Weather", b(self.modules.weather));
+        ini.set(MODULES, "Timer", b(self.modules.timer));
+        ini.set(MODULES, "Bluetooth", b(self.modules.bluetooth));
+        ini
+    }
+
+    /// Sistem ve kullanıcı dosyalarını okur. Dosya yoksa varsayılanlar.
+    pub fn load() -> Self {
+        let mut ini = Ini::default();
+        for dir in system_config_dirs().into_iter().rev() {
+            if let Ok(t) = std::fs::read_to_string(dir.join(FILE)) {
+                ini.merge(Ini::parse(&t));
+            }
+        }
+        if let Some(p) = user_config_path() {
+            if let Ok(t) = std::fs::read_to_string(p) {
+                ini.merge(Ini::parse(&t));
+            }
+        }
+        Config::from_ini(&ini)
+    }
+}
+
+pub const FILE: &str = "ro-pulserc";
+
+/// `$XDG_CONFIG_DIRS`, önceliği yüksek olan önce.
+pub fn system_config_dirs() -> Vec<PathBuf> {
+    let raw = std::env::var("XDG_CONFIG_DIRS").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "/etc/xdg".into());
+    raw.split(':').filter(|s| !s.is_empty()).map(PathBuf::from).collect()
+}
+
+pub fn user_config_dir() -> Option<PathBuf> {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+}
+
+pub fn user_config_path() -> Option<PathBuf> {
+    user_config_dir().map(|d| d.join(FILE))
+}
+
+/// Hazır ayarlar (Sistem Ayarları sayfasındakilerle aynı). Varsayılanların üstüne yalnız farkları uygular.
+pub fn preset(name: &str) -> Option<Config> {
+    let mut c = Config::default();
+    match name {
+        "default" => {}
+        "simple" => {
+            c.idle = Idle::Hide;
+            c.art = Art::Off;
+            c.size = Size::Small;
+            c.animation = Animation::Smooth;
+            c.duration = Duration::Short;
+            c.modules.clipboard = false;
+            c.modules.weather = false;
+            c.modules.timer = false;
+            c.modules.bluetooth = false;
+        }
+        "vivid" => {
+            c.art = Art::Vivid;
+            c.accent = Accent::Pink;
+            c.size = Size::Large;
+            c.duration = Duration::Long;
+        }
+        "focus" => {
+            c.idle = Idle::Hide;
+            c.fullscreen = Fullscreen::Never;
+            c.duration = Duration::Short;
+            c.modules.clipboard = false;
+            c.modules.bluetooth = false;
+        }
+        "panel" => {
+            c.surface = Surface::Gray;
+            c.shape = Shape::Soft;
+            c.position = Position::Left;
+            c.expand = Expand::Click;
+        }
+        "glass" => {
+            c.surface = Surface::Glass;
+            c.accent = Accent::Green;
+            c.shape = Shape::Soft;
+            c.animation = Animation::Smooth;
+        }
+        "ro" => {
+            c.surface = Surface::Ro;
+            c.accent = Accent::System;
+            c.art = Art::Off;
+        }
+        "lowpower" => {
+            c.animation = Animation::Off;
+            c.art = Art::Off;
+            c.idle = Idle::Hide;
+            c.duration = Duration::Short;
+            c.modules.weather = false;
+        }
+        _ => return None,
+    }
+    Some(c)
+}
+
+pub const PRESETS: &[&str] = &["default", "simple", "vivid", "focus", "panel", "glass", "ro", "lowpower"];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn varsayilanlar_ve_gidis_donus() {
+        let c = Config::default();
+        assert_eq!(Config::from_ini(&c.to_ini()), c);
+        for name in PRESETS {
+            let p = preset(name).unwrap();
+            assert_eq!(Config::from_ini(&p.to_ini()), p, "{name}");
+        }
+    }
+
+    #[test]
+    fn bilinmeyen_deger_varsayilana_duser() {
+        let c = Config::from_ini(&Ini::parse("[General]\nSurface=mor\nSize=l\n[Modules]\nWeather=false\n"));
+        assert_eq!(c.surface, Surface::Black);
+        assert_eq!(c.size, Size::Large);
+        assert!(!c.modules.weather);
+        assert!(c.modules.music);
+    }
+}

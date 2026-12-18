@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Ro Pulse çekirdeği.
+//!
+//! Veri kaynakları çekirdeğe yalnız [`Event`] gönderir; çekirdek hangi görünümün gösterileceğine karar verir
+//! ([`Pulse::view`]); arayüz yalnız çizer. Çekirdek ne D-Bus'ı ne de arayüzü bilir, bu yüzden saatle
+//! birlikte ([`std::time::Instant`]) tamamen test edilebilir.
+
+pub mod config;
+pub mod event;
+pub mod ini;
+pub mod pulse;
+
+pub use config::{Accent, Animation, Art, Config, Duration as EventDuration, Expand, Fullscreen, Idle, Modules, Position, Shape, Size, Surface};
+pub use event::{Device, DeviceKind, Event, Music, Notification, Playback, Urgency, Weather, WeatherDay};
+pub use pulse::{Page, Pulse, Timer, View};
