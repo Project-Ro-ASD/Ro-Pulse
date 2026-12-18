@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    SPDX-FileCopyrightText: 2026 Project Ro-ASD
+
+    SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- Keys and values must match crates/pulse-core/src/config.rs; see docs/CONFIG.md. -->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name="ro-pulserc"/>
+
+  <group name="General">
+    <entry name="Surface" type="String">
+      <label>Island surface: black, gray, glass, accent, ro</label>
+      <default>black</default>
+    </entry>
+    <entry name="Accent" type="String">
+      <label>Accent color: blue, green, orange, purple, pink, system</label>
+      <default>blue</default>
+    </entry>
+    <entry name="AlbumArt" type="String">
+      <label>Album art behind the island while music plays: off, blur, vivid</label>
+      <default>blur</default>
+    </entry>
+    <entry name="Shape" type="String">
+      <label>Corner shape: pill, soft</label>
+      <default>pill</default>
+    </entry>
+    <entry name="Size" type="String">
+      <label>Island size: s, m, l</label>
+      <default>m</default>
+    </entry>
+    <entry name="Position" type="String">
+      <label>Island position at the top of the screen: left, center, right</label>
+      <default>center</default>
+    </entry>
+    <entry name="Idle" type="String">
+      <label>Island when there is nothing to show: show, hide</label>
+      <default>show</default>
+    </entry>
+    <entry name="Fullscreen" type="String">
+      <label>Island while the active window covers the screen: show, peek, never</label>
+      <default>peek</default>
+    </entry>
+    <entry name="Expand" type="String">
+      <label>How the island opens: hover, click</label>
+      <default>hover</default>
+    </entry>
+    <entry name="Animation" type="String">
+      <label>Animation style: spring, smooth, off</label>
+      <default>spring</default>
+    </entry>
+    <entry name="EventDuration" type="String">
+      <label>How long events stay on screen: s, m, l</label>
+      <default>m</default>
+    </entry>
+    <entry name="VolumeMusicControls" type="Bool">
+      <label>Show track controls in the volume indicator while music plays</label>
+      <default>true</default>
+    </entry>
+  </group>
+
+  <group name="Modules">
+    <entry name="ModuleMusic" key="Music" type="Bool">
+      <label>Music (MPRIS)</label>
+      <default>true</default>
+    </entry>
+    <entry name="ModuleNotifications" key="Notifications" type="Bool">
+      <label>Notifications</label>
+      <default>true</default>
+    </entry>
+    <entry name="ModuleOsd" key="Osd" type="Bool">
+      <label>Volume, microphone, brightness and keyboard layout indicators</label>
+      <default>true</default>
+    </entry>
+    <entry name="ModuleClipboard" key="Clipboard" type="Bool">
+      <label>Clipboard history</label>
+      <default>true</default>
+    </entry>
+    <entry name="ModuleWeather" key="Weather" type="Bool">
+      <label>Weather</label>
+      <default>true</default>
+    </entry>
+    <entry name="ModuleTimer" key="Timer" type="Bool">
+      <label>Timer</label>
+      <default>true</default>
+    </entry>
+    <entry name="ModuleBluetooth" key="Bluetooth" type="Bool">
+      <label>Bluetooth devices</label>
+      <default>true</default>
+    </entry>
+  </group>
+</kcfg>

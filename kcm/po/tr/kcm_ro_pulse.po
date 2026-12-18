@@ -1,0 +1,374 @@
+# SPDX-FileCopyrightText: 2026 Project Ro-ASD
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: ro-pulse\n"
+"Report-Msgid-Bugs-To: https://github.com/Project-Ro-ASD/Ro-DynamicIsland\n"
+"POT-Creation-Date: 2026-12-18 00:00+0000\n"
+"PO-Revision-Date: 2026-12-18 00:00+0000\n"
+"Last-Translator: Ro-ASD Maintainers <maintainers@project-ro-asd.org>\n"
+"Language-Team: Turkish <kde-i18n-doc@kde.org>\n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "@action:button preset"
+msgid "Default"
+msgstr "Varsayılan"
+
+msgctxt "@info preset"
+msgid "Black pill at the top center, blurred album art, all modules on."
+msgstr "Siyah hap, üst orta, bulanık kapak, tüm modüller açık."
+
+msgctxt "@action:button preset"
+msgid "Simple"
+msgstr "Sade"
+
+msgctxt "@info preset"
+msgid ""
+"Only music, notifications and indicators. Small, no album art, hidden when "
+"idle."
+msgstr ""
+"Yalnız müzik, bildirim ve göstergeler. Küçük, kapak yok, boşken görünmez."
+
+msgctxt "@action:button preset"
+msgid "Vivid"
+msgstr "Canlı"
+
+msgctxt "@info preset"
+msgid "Large island, vivid album art, pink accent, events stay longer."
+msgstr "Büyük ada, canlı albüm kapağı, pembe vurgu, uzun olay süresi."
+
+msgctxt "@action:button preset"
+msgid "Focus"
+msgstr "Odak"
+
+msgctxt "@info preset"
+msgid ""
+"Never shown over windows that cover the screen; clipboard and devices off."
+msgstr "Ekranı kaplayan pencerede hiç çıkmaz; pano ve cihazlar kapalı."
+
+msgctxt "@action:button preset"
+msgid "Panel style"
+msgstr "Panel uyumlu"
+
+msgctxt "@info preset"
+msgid "Dark gray, soft corners, top left; opens on click."
+msgstr "Koyu gri, yumuşak köşeler, sol üstte; tıklayınca açılır."
+
+msgctxt "@action:button preset"
+msgid "Glass"
+msgstr "Cam"
+
+msgctxt "@info preset"
+msgid "Translucent surface, green accent, soft corners."
+msgstr "Yarı saydam zemin, yeşil vurgu, yumuşak köşeler."
+
+msgctxt "@action:button preset"
+msgid "Ro"
+msgstr "Ro"
+
+msgctxt "@info preset"
+msgid ""
+"Ro theme colors: Complementary surface, system accent, no album art "
+"background."
+msgstr ""
+"Ro teması renkleri: Complementary zemin, sistem vurgusu, kapak arka planı "
+"yok."
+
+msgctxt "@action:button preset"
+msgid "Low power"
+msgstr "Düşük güç"
+
+msgctxt "@info preset"
+msgid ""
+"No animation or album art, no window when idle, no network requests for "
+"weather."
+msgstr ""
+"Animasyon ve kapak yok, boşken pencere yok, hava durumu için ağ isteği yok."
+
+msgctxt "@title:section"
+msgid "Presets"
+msgstr "Hazır ayarlar"
+
+msgctxt "@info"
+msgid ""
+"Pick a preset or change the settings one by one below. The island updates "
+"when you apply."
+msgstr ""
+"Bir hazır ayar seçin ya da ayarları aşağıdan tek tek değiştirin. Uygula'ya "
+"basınca ada güncellenir."
+
+msgctxt "@title:section"
+msgid "Appearance"
+msgstr "Görünüm"
+
+msgctxt "@label:listbox"
+msgid "Island color:"
+msgstr "Ada rengi:"
+
+msgctxt "@item:inlistbox island color"
+msgid "Black"
+msgstr "Siyah"
+
+msgctxt "@item:inlistbox island color"
+msgid "Dark gray"
+msgstr "Koyu gri"
+
+msgctxt "@item:inlistbox island color"
+msgid "Translucent"
+msgstr "Yarı saydam"
+
+msgctxt "@item:inlistbox island color"
+msgid "Accent tint"
+msgstr "Vurgu tonu"
+
+msgctxt "@item:inlistbox island color"
+msgid "Ro theme (Complementary)"
+msgstr "Ro teması (Complementary)"
+
+msgctxt "@label:listbox"
+msgid "Accent color:"
+msgstr "Vurgu rengi:"
+
+msgctxt "@item:inlistbox accent color"
+msgid "Blue"
+msgstr "Mavi"
+
+msgctxt "@item:inlistbox accent color"
+msgid "Green"
+msgstr "Yeşil"
+
+msgctxt "@item:inlistbox accent color"
+msgid "Orange"
+msgstr "Turuncu"
+
+msgctxt "@item:inlistbox accent color"
+msgid "Purple"
+msgstr "Mor"
+
+msgctxt "@item:inlistbox accent color"
+msgid "Pink"
+msgstr "Pembe"
+
+msgctxt "@item:inlistbox accent color"
+msgid "System accent"
+msgstr "Sistem vurgusu"
+
+msgctxt "@label:listbox"
+msgid "Album art background:"
+msgstr "Albüm kapağı arka planı:"
+
+msgctxt "@item:inlistbox album art"
+msgid "Off"
+msgstr "Kapalı"
+
+msgctxt "@item:inlistbox album art"
+msgid "Blurred"
+msgstr "Bulanık"
+
+msgctxt "@item:inlistbox album art"
+msgid "Vivid"
+msgstr "Canlı"
+
+msgctxt "@label:listbox"
+msgid "Corners:"
+msgstr "Köşeler:"
+
+msgctxt "@item:inlistbox corner shape"
+msgid "Pill"
+msgstr "Hap"
+
+msgctxt "@item:inlistbox corner shape"
+msgid "Soft"
+msgstr "Yumuşak"
+
+msgctxt "@label:listbox"
+msgid "Size:"
+msgstr "Boyut:"
+
+msgctxt "@item:inlistbox island size"
+msgid "Small"
+msgstr "Küçük"
+
+msgctxt "@item:inlistbox island size"
+msgid "Normal"
+msgstr "Normal"
+
+msgctxt "@item:inlistbox island size"
+msgid "Large"
+msgstr "Büyük"
+
+msgctxt "@label:listbox"
+msgid "Position:"
+msgstr "Ekrandaki konum:"
+
+msgctxt "@item:inlistbox island position"
+msgid "Top left"
+msgstr "Sol üst"
+
+msgctxt "@item:inlistbox island position"
+msgid "Top center"
+msgstr "Üst orta"
+
+msgctxt "@item:inlistbox island position"
+msgid "Top right"
+msgstr "Sağ üst"
+
+msgctxt "@title:section"
+msgid "Behavior"
+msgstr "Davranış"
+
+msgctxt "@label:listbox"
+msgid "When idle:"
+msgstr "Boştayken:"
+
+msgctxt "@item:inlistbox idle island"
+msgid "Show"
+msgstr "Göster"
+
+msgctxt "@item:inlistbox idle island"
+msgid "Hide"
+msgstr "Gizle"
+
+msgctxt "@label:listbox"
+msgid "Over full-screen windows:"
+msgstr "Ekranı kaplayan pencerede:"
+
+msgctxt "@item:inlistbox full-screen windows"
+msgid "Always show"
+msgstr "Hep göster"
+
+msgctxt "@item:inlistbox full-screen windows"
+msgid "Show briefly on events"
+msgstr "Olayda kısa göster"
+
+msgctxt "@item:inlistbox full-screen windows"
+msgid "Never show"
+msgstr "Hiç gösterme"
+
+msgctxt "@label:listbox"
+msgid "Open:"
+msgstr "Açılma:"
+
+msgctxt "@item:inlistbox open island"
+msgid "On hover"
+msgstr "Üstüne gelince"
+
+msgctxt "@item:inlistbox open island"
+msgid "On click"
+msgstr "Tıklayınca"
+
+msgctxt "@label:listbox"
+msgid "Event duration:"
+msgstr "Olay süresi:"
+
+msgctxt "@item:inlistbox event duration"
+msgid "Short"
+msgstr "Kısa"
+
+msgctxt "@item:inlistbox event duration"
+msgid "Normal"
+msgstr "Normal"
+
+msgctxt "@item:inlistbox event duration"
+msgid "Long"
+msgstr "Uzun"
+
+msgctxt "@label:listbox"
+msgid "Animation:"
+msgstr "Animasyon:"
+
+msgctxt "@item:inlistbox animation"
+msgid "Springy"
+msgstr "Yaylı"
+
+msgctxt "@item:inlistbox animation"
+msgid "Smooth"
+msgstr "Yumuşak"
+
+msgctxt "@item:inlistbox animation"
+msgid "Off"
+msgstr "Kapalı"
+
+msgctxt "@option:check"
+msgid "Track controls in the volume indicator while music plays"
+msgstr "Müzik çalarken ses göstergesinde parça denetimleri"
+
+msgctxt "@title:section"
+msgid "Modules"
+msgstr "Modüller"
+
+msgctxt "@label"
+msgid "Show on the island:"
+msgstr "Adada göster:"
+
+msgctxt "@option:check module"
+msgid "Music"
+msgstr "Müzik"
+
+msgctxt "@option:check module"
+msgid "Notifications"
+msgstr "Bildirimler"
+
+msgctxt "@option:check module"
+msgid "Volume, brightness and system indicators"
+msgstr "Ses, parlaklık ve sistem göstergeleri"
+
+msgctxt "@option:check module"
+msgid "Clipboard history"
+msgstr "Pano geçmişi"
+
+msgctxt "@option:check module"
+msgid "Weather"
+msgstr "Hava durumu"
+
+msgctxt "@option:check module"
+msgid "Timer"
+msgstr "Zamanlayıcı"
+
+msgctxt "@option:check module"
+msgid "Bluetooth devices"
+msgstr "Bluetooth cihazları"
+
+msgctxt "@title:section"
+msgid "Weather"
+msgstr "Hava durumu"
+
+msgctxt "@label:textbox"
+msgid "Location:"
+msgstr "Konum:"
+
+msgctxt "@info:placeholder"
+msgid "Search for a city"
+msgstr "Şehir arayın"
+
+msgctxt "@info"
+msgid "Searching…"
+msgstr "Aranıyor…"
+
+msgctxt "@info"
+msgid "No places found"
+msgstr "Yer bulunamadı"
+
+msgctxt "@info"
+msgid "Could not search for places. Check the network connection."
+msgstr "Yer aranamadı. Ağ bağlantısını denetleyin."
+
+msgctxt "@info"
+msgid "The weather helper (ro-pulse-weather) is not installed."
+msgstr "Hava durumu yardımcısı (ro-pulse-weather) kurulu değil."
+
+msgctxt "@info"
+msgid "No location set; the weather page stays empty."
+msgstr "Konum seçilmedi; hava durumu sayfası boş kalır."
+
+msgctxt "@info"
+msgid ""
+"The location is shared with the Ro weather widget. Weather data comes from "
+"KDE's weather service."
+msgstr ""
+"Konum, paneldeki Ro hava durumu bileşeniyle ortaktır. Hava verisi KDE'nin "
+"hava durumu hizmetinden gelir."
