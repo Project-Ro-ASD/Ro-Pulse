@@ -1,0 +1,26 @@
+[package]
+name = "pulse-ui"
+description = "Ro Pulse adası (Rune arayüzü)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "ro-pulse"
+path = "src/main.rs"
+
+[features]
+default = ["lean"]
+# Yalın Rune: yalnız adanın kullandıkları (sistem yazı tipi, SVG/PNG/JPEG, bulanıklık, kısmi çizim).
+# Medya, PDF, yazım denetimi, web, X11 ve gömülü yazı tipleri dışarıda.
+lean = [
+    "rune/full-runtime", "rune/text-full", "rune/cpu-boot", "rune/retained-paint", "rune/partial-damage",
+    "rune/uber-shaders", "rune/wgsl-compiler", "rune/layer-effects", "rune/svg", "rune/png", "rune/jpeg",
+    "rune/dbus", "rune/animated",
+]
+# Rune'un tüm varsayılanları (karşılaştırma ölçümleri için).
+full = ["rune/default"]
+
+[dependencies]
+rune = { workspace = true, default-features = false }

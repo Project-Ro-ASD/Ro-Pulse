@@ -1,0 +1,20 @@
+[workspace]
+resolver = "3"
+members = ["crates/pulse-ui"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+rust-version = "1.99"
+
+[workspace.dependencies]
+# Rune yayın öncesi bir proje: sürüm bilinçli olarak sabitlenir (docs/ARCHITECTURE.md §3).
+rune = { git = "https://github.com/anomalyco/rune", rev = "7fca48d6336c57deee185f34d11bdedbe36d8d48" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

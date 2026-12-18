@@ -1,0 +1,62 @@
+# Ölçümler
+
+Yöntem: `docs/ARCHITECTURE.md` §8. Araç: `tools/measure.sh <pid> <sn>`.
+
+- **PSS:** paylaşılan kitaplıkları paylaşanlar arasında bölünmüş bellek. Ana ölçüt.
+- **Kirli özel:** yalnız bu sürecin, geri alınamayan belleği (yığın, GPU tamponları).
+- **Temiz özel:** çoğunlukla programın ve sürücünün kodu; diskten okunur, bellek sıkışınca atılabilir.
+- **CPU:** 10 saniyede harcanan süre, tek çekirdeğe göre yüzde. "demo" her 2 saniyede bir durum değiştirir
+  (boşta → müzik → açık → müzik): sürekli animasyon, gerçek kullanımdan çok daha yoğun.
+
+## 2026-12-18 · Bellek denemesi (spike), geliştirme makinesi
+
+- Makine: Ryzen 9 8945HS, RTX 4060 Laptop (dGPU modu, ekran NVIDIA'da; Radeon 780M Vulkan'a görünüyor
+  ama ekran sürmüyor), 14 GiB. Fedora 45, Hyprland (KDE değil).
+- Rune `7fca48d6`. Ada: boşta hap, müzik kompakt, açık müzik görünümü (statik içerik, gerçek veri yok).
+- Overlay yüzeyi 420 × 240 pt, `wlr-layer-shell`, yalnız ada tıklama alır.
+
+### Yalın derleme (`lean`, ikili 28 MB)
+
+| Çizim | Durum | RSS | PSS | Kirli özel | CPU |
+|---|---|---|---|---|---|
+| GPU, tüm Vulkan sürücüleri yoklanır (varsayılan) | boşta | 106 | 95 | 40 | %0,1 |
+| GPU, tüm sürücüler | demo | 118 | 105 | 29 | %7,2 |
+| GPU, yalnız NVIDIA sürücüsü | boşta | 106 | 96 | 22 | %0 |
+| GPU, yalnız NVIDIA | demo | 117 | 105 | 30 | %7,5 |
+| CPU çizici (yüzey yine NVIDIA'da) | boşta | 107 | 96 | 24 | %0 |
+| CPU çizici | demo | 107 | 96 | 25 | %0 |
+| llvmpipe (yazılımsal Vulkan) | boşta | 121 | 94 | 33 | %0 |
+| llvmpipe | demo | 141 | 112 | 44 | %25 |
+
+MiB cinsinden.
+
+### Varsayılan Rune derlemesi (ikili 35 MB), karşılaştırma
+
+| Çizim | Durum | RSS | PSS | CPU |
+|---|---|---|---|---|
+| GPU, tüm sürücüler | demo | 178 | 173 | %7,2 |
+| GPU, yalnız NVIDIA | demo | 115 | 107 | %6,7 |
+| CPU çizici (NVIDIA yüklü) | boşta | 105 | 100 | %0 |
+
+### Bulgular
+
+1. **Boşta CPU sıfır.** Animasyon yokken kare üretilmiyor; hedef tutuyor.
+2. **Belleği GPU sürücüsü belirliyor, Rune değil.** Kirli özel bellek 22-25 MiB; geri kalan büyük kısmı
+   NVIDIA sürücüsünün kodu. Plasma oturumunda KWin ve plasmashell de aynı sürücüyü yüklediği için PSS bu
+   tablodakinden düşük çıkacaktır.
+3. **Tüm Vulkan sürücülerini yoklamak pahalı:** varsayılan derlemede +66 MiB. Pulse, yalnız ekranı süren
+   GPU'nun sürücüsünü yüklemeli (Vulkan yükleyicisinde `VK_LOADER_DRIVERS_SELECT`).
+4. **Yalın derleme** ikiliyi 35 → 28 MB küçültüyor; sistem yazı tipiyle çizim doğru.
+5. **CPU çizici GPU sürücüsünden kurtarmıyor:** Rune, Linux'ta overlay için yine GPU yüzeyi açıyor. Vulkan
+   sürücüsü hiç yokken overlay açılamıyor ("could not create its GPU surface"); o durumda süreç 26 MiB RSS'e
+   iniyor ama ada görünmüyor. Overlay'in GPU'suz (`wl_shm`) çizilebilmesi Rune'a istek ya da yerel yama
+   gerektirir; olursa hedef ~25-30 MiB.
+6. **llvmpipe** (GPU'suz VM'lerde olası yol) çalışıyor ama animasyonda CPU %25 ve 38 iş parçacığı.
+7. **Görsel:** Hyprland'de AMD çizip NVIDIA'da birleştirildiğinde yüzey siyah çıkıyor (GPU'lar arası paylaşım).
+   NVIDIA ve llvmpipe ile çizim doğru.
+
+### VM'de ölçülecek
+
+- KWin altında aynı tablo (virtio-gpu / venus ya da llvmpipe).
+- Plasma'nın NVIDIA/Mesa kitaplıklarını paylaşınca gerçek PSS.
+- Saydam alana tıklamanın alttaki pencereye geçmesi.
