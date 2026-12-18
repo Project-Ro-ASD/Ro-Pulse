@@ -273,7 +273,8 @@ impl Pulse {
                 Fullscreen::Peek if !view.is_transient() && !self.open => return false,
                 _ => {}
             },
-            Screen::Normal => {}
+            Screen::Maximized if view == View::Idle && !self.open => return false,
+            Screen::Maximized | Screen::Normal => {}
         }
         !(view == View::Idle && self.config.idle == Idle::Hide && self.unread == 0 && !self.dnd)
     }
@@ -311,7 +312,12 @@ impl Pulse {
 
     /// Tam ekranda ada gizliyken üst kenardaki ince yakalama bölgesi gerekir mi (bekletince açılır).
     pub fn hot_zone(&self) -> bool {
-        self.screen == Screen::Fullscreen && self.config.fullscreen != Fullscreen::Never && !self.visible()
+        let allowed = match self.screen {
+            Screen::Fullscreen => self.config.fullscreen != Fullscreen::Never,
+            Screen::Maximized => true,
+            Screen::Normal | Screen::Game => false,
+        };
+        allowed && !self.visible()
     }
 
     /// Müzik ve zamanlayıcı birlikteyse zamanlayıcı yan baloncukta durur.
@@ -544,7 +550,7 @@ impl Pulse {
         let blocked = match self.screen {
             Screen::Game => true,
             Screen::Fullscreen => self.config.fullscreen == Fullscreen::Never,
-            Screen::Normal => false,
+            Screen::Normal | Screen::Maximized => false,
         };
         if pages.is_empty() || blocked {
             return false;
@@ -835,6 +841,24 @@ mod tests {
         assert!(!p.visible(), "oyunda olay da gelmez");
         assert!(!p.open(None));
         p.apply(Event::Screen(Screen::Normal), t);
+        assert!(p.visible());
+    }
+
+    #[test]
+    fn buyutulmus_pencerede_bostaki_ada_cekilir() {
+        let t = Instant::now();
+        let mut p = Pulse::new(Config::default());
+        p.apply(Event::Screen(Screen::Maximized), t);
+        assert!(!p.visible(), "boştayken başlığın üstünden çekilir");
+        assert!(p.hot_zone());
+        p.apply(Event::MusicChanged(music(Playback::Playing)), t);
+        p.tick(ms(t, 3000));
+        assert_eq!(p.view(), View::Music);
+        assert!(p.visible(), "müzik görünür kalır");
+        assert!(!p.hot_zone());
+        p.apply(Event::MusicGone, t);
+        assert!(!p.visible());
+        assert!(p.open(None));
         assert!(p.visible());
     }
 

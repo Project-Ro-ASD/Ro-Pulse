@@ -93,9 +93,12 @@ pub struct Weather {
 /// Etkin pencerenin ekranla ilişkisi.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Screen {
-    /// Pencere yok, küçük ya da büyütülmüş pencere: ada normal davranır.
+    /// Pencere yok ya da küçük pencere: ada normal davranır.
     #[default]
     Normal,
+    /// Büyütülmüş pencere: boştaki ada pencere başlığının üstünden çekilir; müzik, zamanlayıcı ve olaylar
+    /// görünür, üst kenarda bekletince açılır.
+    Maximized,
     /// Tam ekran (tarayıcı, video…): ada gizlenir; olayda kısa iner, üst kenarda bekletince açılır.
     Fullscreen,
     /// Tam ekran oyun: ada hiç gelmez.

@@ -6,8 +6,8 @@
 //! (başka bir kompozitör ya da izin yok) bu kaynak kapanır; yedek yol KWin betiğidir
 //! (`kwin/`, `org.ro.Pulse.SetCovered`).
 //!
-//! Durum (karar 2026-12-18, VM testi): büyütülmüş pencere ekranı kaplıyor sayılmaz; yalnız etkin pencere
-//! tam ekransa ada gizlenir. Tam ekrandaki pencere oyunsa ada hiç gelmez (bkz. [`is_game`]).
+//! Durum (kararlar 2026-12-18/19, VM testi): büyütülmüş pencerede yalnız boştaki ada çekilir (pencere
+//! başlığıyla çakışmasın); tam ekranda ada gizlenir; tam ekrandaki pencere oyunsa hiç gelmez (bkz. [`is_game`]).
 
 use std::collections::HashMap;
 
@@ -20,6 +20,7 @@ use crate::{Msg, Sink};
 
 const ACTIVE: u32 = 1 << 0;
 const MINIMIZED: u32 = 1 << 1;
+const MAXIMIZED: u32 = 1 << 2;
 const FULLSCREEN: u32 = 1 << 3;
 
 #[derive(Default)]
@@ -39,10 +40,12 @@ struct App {
 
 impl App {
     fn update(&mut self) {
-        let screen = match self.windows.values().find(|w| w.flags & ACTIVE != 0 && w.flags & MINIMIZED == 0 && w.flags & FULLSCREEN != 0) {
-            None => Screen::Normal,
-            Some(w) if is_game(&w.app_id, w.pid, &self.game_apps) => Screen::Game,
-            Some(_) => Screen::Fullscreen,
+        let active = self.windows.values().find(|w| w.flags & ACTIVE != 0 && w.flags & MINIMIZED == 0);
+        let screen = match active {
+            Some(w) if w.flags & FULLSCREEN != 0 && is_game(&w.app_id, w.pid, &self.game_apps) => Screen::Game,
+            Some(w) if w.flags & FULLSCREEN != 0 => Screen::Fullscreen,
+            Some(w) if w.flags & MAXIMIZED != 0 => Screen::Maximized,
+            _ => Screen::Normal,
         };
         if self.screen != Some(screen) {
             self.screen = Some(screen);

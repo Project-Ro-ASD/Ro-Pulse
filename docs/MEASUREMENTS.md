@@ -132,4 +132,5 @@ MiB cinsinden.
   (systemd yeniden başlatmıyor); açılınca `systemctl --user start` ile geliyor. Sayfa Görünüş ve Stil altında,
   anahtar en üstte, Türkçe.
 - Tam ekran (KWin'den etkin pencere tam ekran yapıldı): ada gizlendi, üst kenarda bekletince açıldı.
-- Not: büyütülmüş pencerede ada görünür kaldığı için ortalanmış pencere başlığının üstüne biniyor.
+- Büyütülmüş pencerede boştaki ada ortalanmış pencere başlığının üstüne biniyordu → artık çekiliyor; ses
+  göstergesi ve üst kenarda bekletince açılma VM'de doğrulandı.
