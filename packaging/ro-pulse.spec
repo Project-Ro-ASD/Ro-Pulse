@@ -108,6 +108,7 @@ install -Dm0644 kwin/ro-pulse-covered/contents/code/main.js %{buildroot}%{_datad
 %{_bindir}/ro-pulse-weather
 %{_qt6_plugindir}/plasma/kcms/systemsettings/kcm_ro_pulse.so
 %{_datadir}/applications/org.projectro.Pulse.desktop
+%{_datadir}/applications/kcm_ro_pulse.desktop
 %{_userunitdir}/ro-pulse.service
 %{_userpresetdir}/80-ro-pulse.preset
 %{_datadir}/kwin/scripts/ro-pulse-covered/
