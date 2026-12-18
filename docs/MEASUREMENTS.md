@@ -93,3 +93,35 @@ MiB cinsinden.
   - Saniyelik güncelleme yalnız açık sayfalarda (müzik ilerlemesi, zamanlayıcı); bunlar kısa süre açık
     kalıyor.
 - Rune'a bildirilecek bir bulgu; VM'de ve KWin altında tekrar ölçülmeli.
+
+## 2026-12-18 · VM (Ro-ASD 44, Plasma 6.8.4, KWin)
+
+- QEMU/KVM, 4 çekirdek, 4 GiB, virtio-vga (3B hızlandırma yok): Rune yazılımsal Vulkan (llvmpipe) ile çiziyor.
+- `ro-pulse-0.1.0-1.fc44` RPM'i; systemd kullanıcı birimiyle oturumla başladı.
+
+| Durum | RSS | PSS | Kirli özel | CPU |
+|---|---|---|---|---|
+| Boşta | 137 | 85 | 42 | %0 |
+| Ro Music çalıyor (kapak yüklü), kompakt | 165 | 112 | 66 | %0 |
+| Karşılaştırma: plasmashell | – | 469 | 375 | – |
+
+MiB cinsinden.
+
+### Çalışan
+
+- Plasma göstergeleri (ses tuşu), bildirim izleyicisi (kart, büyütülmüş pencerenin üstünde),
+  Klipper (servisi bekleme düzeltmesinden sonra), Ro Music ile MPRIS (kapak ve kapaktan zemin), hava sayfası
+  ("konum seçilmedi" uyarısı).
+- Sistem Ayarları › Görünüş ve Stil altında Ro Pulse sayfası listeleniyor.
+- KWin Plasma pencere protokolü izni `.desktop` satırıyla alındı (hata yok).
+
+### Bulunan ve düzeltilen
+
+- Pulse oturumda plasmashell'den önce başlayınca Klipper yoktu; pano kaynağı pes ediyordu → servis bekleniyor.
+- Büyütülmüş pencerede ada tamamen kayboluyordu → büyütülmüş pencere sayılmıyor; yalnız tam ekran gizliyor,
+  oyunlarda hiç gelmiyor, diğer tam ekranlarda üst kenarda bekletince açılıyor.
+- Spec: Sistem Ayarları paketinin adı `plasma-systemsettings`.
+
+### Bu aşamada bilerek kabul edilen
+
+- Plasma'nın kendi ses göstergesi ve bildirim balonu da çıkıyor (çift gösterim).
