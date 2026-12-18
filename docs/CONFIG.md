@@ -1,0 +1,145 @@
+# Ro Pulse ayarları
+
+Pulse'un ayarları KConfig biçimindeki `ro-pulserc` dosyasındadır. Dosyayı Sistem Ayarları › Görünüş ve Stil ›
+**Ro Pulse** sayfası (`kcm/`, `kcm_ro_pulse`) yazar; Pulse (`crates/pulse-core/src/config.rs`) okur. Hava durumu
+konumu Pulse'a ait değildir: ro-weather ile ortak olan `rorc` dosyasından okunur.
+
+## Dosyalar ve okuma sırası
+
+1. `$XDG_CONFIG_DIRS` içindeki `ro-pulserc` (öntanımlı `/etc/xdg/ro-pulserc`): dağıtım varsayılanları.
+2. `$XDG_CONFIG_HOME/ro-pulserc` (öntanımlı `~/.config/ro-pulserc`): kullanıcı ayarları, üstte kalır.
+
+Bilinmeyen ya da hatalı bir değer, o anahtarın aşağıdaki varsayılanına düşer. Ayar sayfası varsayılana eşit
+değerleri kullanıcı dosyasına yazmaz (KConfigXT); dosya boşsa her şey varsayılandır. Seçimler sıra numarası olarak
+değil, aşağıdaki dizgelerle saklanır. Mantıksal değerler `true` / `false` yazılır.
+
+## `[General]`
+
+| Anahtar | Değerler | Varsayılan | Anlamı |
+|---|---|---|---|
+| `Surface` | `black`, `gray`, `glass`, `accent`, `ro` | `black` | Ada rengi: siyah, koyu gri, yarı saydam, vurgu tonu, Ro teması (Complementary) |
+| `Accent` | `blue`, `green`, `orange`, `purple`, `pink`, `system` | `blue` | Vurgu rengi; `system` sistemin vurgu rengini (kdeglobals) izler |
+| `AlbumArt` | `off`, `blur`, `vivid` | `blur` | Müzik çalarken albüm kapağının adanın arkasına yayılması |
+| `Shape` | `pill`, `soft` | `pill` | Köşeler: hap ya da yumuşak |
+| `Size` | `s`, `m`, `l` | `m` | Boyut (0,875 / 1 / 1,125 kat) |
+| `Position` | `left`, `center`, `right` | `center` | Ekrandaki konum: sol üst, üst orta, sağ üst |
+| `Idle` | `show`, `hide` | `show` | Gösterilecek bir şey yokken ada |
+| `Fullscreen` | `show`, `peek`, `never` | `peek` | Etkin pencere ekranı kaplarken: hep göster, olayda kısa göster, hiç gösterme |
+| `Expand` | `hover`, `click` | `hover` | Açılma: üstüne gelince ya da tıklayınca |
+| `Animation` | `spring`, `smooth`, `off` | `spring` | Animasyon: yaylı, yumuşak, kapalı |
+| `EventDuration` | `s`, `m`, `l` | `m` | Anlık olayların ekranda kalma süresi (0,6 / 1 / 1,6 kat) |
+| `VolumeMusicControls` | `true`, `false` | `true` | Müzik çalarken ses göstergesinde parça denetimleri |
+
+## `[Modules]`
+
+Kapalı modül hiçbir sinyale abone olmaz, sekmesi görünmez. Hepsinin varsayılanı `true`.
+
+| Anahtar | Modül |
+|---|---|
+| `Music` | Müzik (MPRIS) |
+| `Notifications` | Bildirimler |
+| `Osd` | Ses, mikrofon, parlaklık ve klavye düzeni göstergeleri |
+| `Clipboard` | Pano geçmişi |
+| `Weather` | Hava durumu |
+| `Timer` | Zamanlayıcı |
+| `Bluetooth` | Bluetooth cihazları |
+
+## Hazır ayarlar
+
+Her hazır ayar önce bütün anahtarları varsayılana döndürür, sonra yalnız tablodaki farkları uygular
+(`preset()` ve `PRESETS`, `config.rs`; ayar sayfasında aynı tablo `kcm/ropulse.cpp` içinde). Ayar sayfası, o anki
+değerler bir hazır ayarla birebir aynıysa o düğmeyi seçili gösterir.
+
+| Ad | Sayfadaki adı | Varsayılandan farkı |
+|---|---|---|
+| `default` | Varsayılan | yok |
+| `simple` | Sade | `Idle=hide`, `AlbumArt=off`, `Size=s`, `Animation=smooth`, `EventDuration=s`; `Clipboard`, `Weather`, `Timer`, `Bluetooth` kapalı |
+| `vivid` | Canlı | `AlbumArt=vivid`, `Accent=pink`, `Size=l`, `EventDuration=l` |
+| `focus` | Odak | `Idle=hide`, `Fullscreen=never`, `EventDuration=s`; `Clipboard`, `Bluetooth` kapalı |
+| `panel` | Panel uyumlu | `Surface=gray`, `Shape=soft`, `Position=left`, `Expand=click` |
+| `glass` | Cam | `Surface=glass`, `Accent=green`, `Shape=soft`, `Animation=smooth` |
+| `ro` | Ro | `Surface=ro`, `Accent=system`, `AlbumArt=off` |
+| `lowpower` | Düşük güç | `Animation=off`, `AlbumArt=off`, `Idle=hide`, `EventDuration=s`; `Weather` kapalı |
+
+Hazır ayar adı dosyaya yazılmaz; yalnız sonuçtaki anahtarlar yazılır.
+
+## Hava durumu: `rorc` (ro-weather ile ortak)
+
+`~/.config/rorc`, Ro widget'larının ortak ayar dosyasıdır (Ro-KDE-SystemSettings'teki "rorc contract"). Pulse bu
+dosyadan yalnız okur; Ro Pulse ayar sayfası yalnız `source` anahtarını, KConfig ile yazar. Öteki anahtarlara
+dokunulmaz.
+
+| Grup | Anahtar | Tür | Varsayılan | Kim yazar |
+|---|---|---|---|---|
+| `Weather` | `source` | String | boş | ro-weather, Ro ayar sayfası, Ro Pulse ayar sayfası |
+| `Weather` | `temperatureUnit` | Int | `0` (0 Celsius, 1 Fahrenheit) | ro-weather, Ro ayar sayfası |
+
+`source`, KDE hava motorunun kaynak adıdır: `<sağlayıcı>|weather|<yer>|<kimlik>`, örnek
+`bbcukmet|weather|Ankara, Turkey, TR|323786`. Boşsa Pulse'un hava sayfası boş kalır. Ayar sayfasındaki
+**Varsayılanlar** düğmesi konumu silmez.
+
+Ro Pulse sayfasında konum değişince paneldeki ro-weather yeni konumu bir sonraki açılışında (`rorc`'u okuduğunda)
+alır; çalışan widget'a anında gönderilmez.
+
+## Ayarlar değişince
+
+Ayar sayfası Uygula'da önce `rorc`'u (konum değiştiyse), sonra `ro-pulserc`'yi yazar, ardından oturum veri
+yolunda şunu çağırır:
+
+- servis `org.ro.Pulse`, yol `/org/ro/Pulse`, arayüz `org.ro.Pulse`, yöntem `Reload` (bağımsız değişken yok)
+
+Çağrı Pulse'u başlatmaz (otomatik başlatma kapalı) ve yanıt beklemez; Pulse çalışmıyorsa hata yok sayılır.
+Pulse `Reload` gelince her iki dosyayı yeniden okur.
+
+## Hava yardımcısı: `ro-pulse-weather`
+
+`helpers/weather/`, `/usr/bin/ro-pulse-weather` olarak kurulur. KDE'nin `weather` motorunu (plasma5support)
+pencere açmadan kullanır, stdout'a tek satır JSON yazıp kapanır. En geç 12 saniyede vazgeçer.
+
+```
+ro-pulse-weather                 rapor
+ro-pulse-weather --search METİN  yer arama (bbcukmet)
+```
+
+Rapor, `pulse-core`'daki `Weather` yapısıyla aynı alanlardadır:
+
+```json
+{"place":"Ankara","icon":"weather-clear-night","condition":"Açık gökyüzü","temperature":2,"feels_like":2,
+ "unit":"°C","days":[{"day":"Cum","icon":"weather-clear-night","high":null,"low":-2},
+ {"day":"Cmt","icon":"weather-clear","high":5,"low":0}],"credit":"BBC Hava’dan Veriler","fetched":1797613982}
+```
+
+- `place`: motorun verdiği yer adının ilk parçası (virgülden önce).
+- `icon`, `days[].icon`: freedesktop simge adı; gözlem simgesi yoksa bugünün tahmini.
+- `condition`: KDE'nin `plasma_engine_weather` kataloğuyla sistem diline çevrilir, ilk harfi büyük.
+- `temperature`, `feels_like`, `high`, `low`: sayı ya da `null`, `rorc` `temperatureUnit`'e göre °C ya da °F,
+  bir ondalık basamak. `feels_like` motor veriyorsa onunki (NOAA, Environment Canada), yoksa rüzgâr soğuğu
+  (≤ 10 °C, > 4,8 km/sa) ya da sıcaklık indeksi (≥ 27 °C, nem ≥ %40) formülü, ikisi de uymuyorsa sıcaklığın
+  kendisi.
+- `days`: bugünden başlayarak en çok 4 gün; `day` sistem dilinde kısa gün adı (Türkçe: Cum, Cmt, Paz…).
+  Akşam bugünün en yükseği gelmeyebilir (`null`).
+- `credit`: motorun kaynak gösterme metni. `fetched`: verinin alındığı an (UNIX saniye).
+
+Arama çıktısı: `[{"name":"Ankara, Turkey, TR","source":"bbcukmet|weather|Ankara, Turkey, TR|323786"}, …]`; yer
+bulunamazsa `[]`.
+
+| Çıkış kodu | Anlamı |
+|---|---|
+| `0` | Başarılı (rapor ya da arama sonucu yazıldı) |
+| `1` | Zaman aşımı, motor yok ya da sağlayıcı hatası (iletisi stderr'de) |
+| `2` | `rorc [Weather] source` boş ya da geçersiz (yalnız rapor kipinde) |
+
+## Derleme
+
+Fedora 44'te gerekenler: `extra-cmake-modules`, `qt6-qtbase-devel`, `qt6-qtdeclarative-devel`,
+`kf6-kconfig-devel`, `kf6-ki18n-devel`, `kf6-kcoreaddons-devel`, `kf6-kcmutils-devel`, `plasma5support-devel`,
+`gettext`.
+
+```sh
+cmake -S helpers/weather -B out/weather -DCMAKE_INSTALL_PREFIX=/usr && cmake --build out/weather
+ctest --test-dir out/weather
+cmake -S kcm -B out/kcm -DCMAKE_INSTALL_PREFIX=/usr && cmake --build out/kcm
+QT_PLUGIN_PATH="$PWD/out/kcm/bin:$QT_PLUGIN_PATH" kcmshell6 kcm_ro_pulse
+```
+
+Ayar sayfasının yer araması için `ro-pulse-weather`'ın `PATH`'te olması gerekir; yoksa sayfa bunu söyler.
