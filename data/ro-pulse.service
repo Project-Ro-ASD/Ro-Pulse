@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Unit]
+Description=Ro Pulse (ekranın üstündeki canlı ada)
+Documentation=https://github.com/Project-Ro-ASD/Ro-Pulse
+PartOf=graphical-session.target
+After=plasma-core.target
+# Plasma dışında (başka masaüstü) başlamaz.
+ConditionEnvironment=XDG_CURRENT_DESKTOP=KDE
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ro-pulse
+Restart=on-failure
+RestartSec=2
+Slice=session.slice
+
+[Install]
+WantedBy=plasma-workspace.target

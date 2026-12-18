@@ -1,0 +1,2 @@
+# Ro Pulse oturumla başlar; kullanıcı Sistem Ayarları'ndan ya da systemctl --user ile kapatabilir.
+enable ro-pulse.service

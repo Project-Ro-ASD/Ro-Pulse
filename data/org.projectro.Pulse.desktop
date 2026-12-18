@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Ro Pulse
+Name[tr]=Ro Pulse
+Comment=Live island at the top of the screen
+Comment[tr]=Ekranın üstündeki canlı ada
+Exec=/usr/bin/ro-pulse
+Icon=preferences-desktop-notification-bell
+NoDisplay=true
+Terminal=false
+# KWin, Plasma pencere protokolünü yalnız izinli istemcilere açar (tam ekran algılama, docs/ARCHITECTURE.md §5).
+X-KDE-Wayland-Interfaces=org_kde_plasma_window_management
+X-KDE-StartupNotify=false

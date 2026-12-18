@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "component": "ro-pulse",
+  "package_names": [
+    "ro-pulse"
+  ],
+  "fedora_release": 44,
+  "architectures": [
+    "x86_64"
+  ],
+  "source_rpm": true,
+  "trusted_release_workflow": ".github/workflows/release.yml"
+}

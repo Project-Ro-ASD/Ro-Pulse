@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Ro Pulse: Rust adası + C++ hava yardımcısı + Sistem Ayarları sayfası.
+# Kaynak: Source0 depo arşivi, Source1 `cargo vendor` çıktısı (derleme ağsızdır).
+
+# Rust ikilisi profilde zaten soyuluyor; ayrı debuginfo paketi üretilmez.
+%global debug_package %{nil}
+
+Name:           ro-pulse
+Version:        %{?ro_version}%{!?ro_version:0.1.0}
+Release:        1%{?dist}
+Summary:        Live island at the top of the screen for Ro-ASD
+# Pulse GPL-3.0-or-later; gömülü Rust kitaplıkları çoğunlukla MIT ya da Apache-2.0 (bkz. vendor/*/LICENSE*).
+License:        GPL-3.0-or-later AND MIT AND Apache-2.0 AND BSD-3-Clause AND ISC AND Unicode-3.0 AND Zlib
+URL:            https://github.com/Project-Ro-ASD/Ro-Pulse
+Source0:        %{name}-%{version}.tar.gz
+Source1:        %{name}-%{version}-vendor.tar.xz
+
+ExclusiveArch:  x86_64
+
+BuildRequires:  cargo
+BuildRequires:  rust >= 1.99
+BuildRequires:  gcc
+BuildRequires:  gcc-c++
+BuildRequires:  cmake
+BuildRequires:  ninja-build
+BuildRequires:  extra-cmake-modules
+BuildRequires:  gettext
+BuildRequires:  systemd-rpm-macros
+BuildRequires:  desktop-file-utils
+BuildRequires:  cmake(Qt6Core)
+BuildRequires:  cmake(Qt6DBus)
+BuildRequires:  cmake(Qt6Qml)
+BuildRequires:  cmake(Qt6Quick)
+BuildRequires:  cmake(KF6Config)
+BuildRequires:  cmake(KF6CoreAddons)
+BuildRequires:  cmake(KF6I18n)
+BuildRequires:  cmake(KF6KCMUtils)
+BuildRequires:  cmake(KF6UnitConversion)
+BuildRequires:  cmake(Plasma5Support)
+
+# Rune bunları çalışma anında dlopen ile yükler; otomatik bağımlılık çıkmaz.
+Requires:       libxkbcommon
+Requires:       libwayland-client
+Requires:       vulkan-loader
+# GPU'suz makinelerde (VM) yazılımsal Vulkan.
+Recommends:     mesa-vulkan-drivers
+# Göstergeler, bildirim sunucusu, Klipper ve hava motoru Plasma'dan gelir.
+Requires:       plasma-workspace
+Requires:       plasma5support
+Recommends:     kdeplasma-addons
+Recommends:     bluez
+Requires:       systemsettings
+
+%description
+Ro Pulse shows the playing media, volume and brightness changes, notifications,
+clipboard history, weather, a timer and Bluetooth devices in one small island at
+the top centre of the screen. It grows when something happens and shrinks back
+when it is done. Includes the System Settings page (Appearance & Style > Ro Pulse)
+and the ro-pulse-weather helper that reads KDE's weather engine.
+
+%prep
+%autosetup -n %{name}-%{version}
+tar -xJf %{SOURCE1}
+mkdir -p .cargo
+cp vendor-config.toml .cargo/config.toml
+
+%build
+export CARGO_HOME="$PWD/.cargo-home"
+cargo build --release --offline --frozen -p pulse-ui
+for part in helpers/weather kcm; do
+    cmake -S "$part" -B "build/$part" -G Ninja \
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+        -DCMAKE_INSTALL_PREFIX=%{_prefix} \
+        -DBUILD_TESTING=OFF
+    cmake --build "build/$part"
+done
+
+%check
+export CARGO_HOME="$PWD/.cargo-home"
+cargo test --release --offline --frozen -p pulse-core -p pulse-sources
+desktop-file-validate data/org.projectro.Pulse.desktop
+
+%install
+install -Dm0755 target/release/ro-pulse %{buildroot}%{_bindir}/ro-pulse
+for part in helpers/weather kcm; do
+    DESTDIR=%{buildroot} cmake --install "build/$part"
+done
+install -Dm0644 data/org.projectro.Pulse.desktop %{buildroot}%{_datadir}/applications/org.projectro.Pulse.desktop
+install -Dm0644 data/ro-pulse.service %{buildroot}%{_userunitdir}/ro-pulse.service
+install -Dm0644 data/80-ro-pulse.preset %{buildroot}%{_userpresetdir}/80-ro-pulse.preset
+install -Dm0644 kwin/ro-pulse-covered/metadata.json %{buildroot}%{_datadir}/kwin/scripts/ro-pulse-covered/metadata.json
+install -Dm0644 kwin/ro-pulse-covered/contents/code/main.js %{buildroot}%{_datadir}/kwin/scripts/ro-pulse-covered/contents/code/main.js
+%find_lang kcm_ro_pulse
+
+%post
+%systemd_user_post ro-pulse.service
+
+%preun
+%systemd_user_preun ro-pulse.service
+
+%postun
+%systemd_user_postun_with_restart ro-pulse.service
+
+%files -f kcm_ro_pulse.lang
+%license LICENSES/GPL-3.0-or-later.txt
+%doc README.md docs/ARCHITECTURE.md docs/CONFIG.md docs/MEASUREMENTS.md
+%{_bindir}/ro-pulse
+%{_bindir}/ro-pulse-weather
+%{_qt6_plugindir}/plasma/kcms/systemsettings/kcm_ro_pulse.so
+%{_datadir}/applications/org.projectro.Pulse.desktop
+%{_userunitdir}/ro-pulse.service
+%{_userpresetdir}/80-ro-pulse.preset
+%{_datadir}/kwin/scripts/ro-pulse-covered/
+
+%changelog
+* Fri Dec 18 2026 minitheguitarist - 0.1.0-1
+- İlk sürüm: ada, KDE veri kaynakları, hava yardımcısı ve Sistem Ayarları sayfası.

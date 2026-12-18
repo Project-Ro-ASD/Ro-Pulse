@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Ro Pulse CI: Rust testleri ve derleme, C++ yardımcı ile Sistem Ayarları sayfasının derlenmesi ve testleri.
+# fedora:44 konteynerinde (CI) çalışır; eksik paketleri dnf ile kurar.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${ROOT}"
+
+SUDO=""
+[[ "$(id -u)" == "0" ]] || SUDO="sudo"
+${SUDO} dnf install -y --setopt=install_weak_deps=False \
+    cargo rust clippy gcc gcc-c++ cmake ninja-build extra-cmake-modules gettext desktop-file-utils python3 \
+    'cmake(Qt6Core)' 'cmake(Qt6DBus)' 'cmake(Qt6Qml)' 'cmake(Qt6Quick)' \
+    'cmake(KF6Config)' 'cmake(KF6CoreAddons)' 'cmake(KF6I18n)' 'cmake(KF6KCMUtils)' 'cmake(KF6UnitConversion)' \
+    'cmake(Plasma5Support)' >/dev/null
+
+python3 tools/validate-roasd-app.py
+desktop-file-validate data/org.projectro.Pulse.desktop
+python3 -c "import json; json.load(open('kwin/ro-pulse-covered/metadata.json'))"
+
+cargo test --locked -p pulse-core -p pulse-sources
+cargo build --locked --release -p pulse-ui
+
+for part in helpers/weather kcm; do
+    cmake -S "${part}" -B "build/${part}" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_TESTING=ON
+    cmake --build "build/${part}"
+done
+ctest --test-dir build/helpers/weather --output-on-failure

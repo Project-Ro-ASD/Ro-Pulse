@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Fedora 44 RPM ve SRPM üretir.
+#
+#   tools/build-rpm <sürüm> <mimari> <çıktı-klasörü>
+#
+# Fedora 44 içinde (CI konteyneri) doğrudan çalışır: eksik derleme bağımlılıklarını dnf ile kurar. Başka bir
+# makinede podman ile fedora:44 konteynerinde kendini yeniden çalıştırır (ana makineye paket kurmaz).
+# Kaynak arşivi git'teki HEAD'den, Rust bağımlılıkları `cargo vendor` ile hazırlanır; rpmbuild ağsızdır.
+set -euo pipefail
+
+VERSION="${1:-}"
+ARCH="${2:-}"
+OUTDIR="${3:-}"
+if [[ -z "${VERSION}" || -z "${ARCH}" || -z "${OUTDIR}" ]]; then
+    echo "usage: tools/build-rpm <version> <arch> <output-dir>" >&2
+    exit 2
+fi
+[[ "${ARCH}" == "x86_64" ]] || { echo "only x86_64 is supported" >&2; exit 2; }
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+mkdir -p "${OUTDIR}"
+OUTDIR="$(cd "${OUTDIR}" && pwd)"
+
+if ! grep -q '^VERSION_ID=44$' /etc/os-release 2>/dev/null; then
+    command -v podman >/dev/null || { echo "not Fedora 44 and podman is missing" >&2; exit 1; }
+    exec podman run --rm --network=host \
+        -v "${ROOT}:/src:z" -v "${OUTDIR}:/out:z" \
+        -v "ro-pulse-dnf-cache:/var/cache/libdnf5" -v "ro-pulse-cargo:/root/.cargo" \
+        registry.fedoraproject.org/fedora:44 \
+        bash /src/tools/build-rpm "${VERSION}" "${ARCH}" /out
+fi
+
+SUDO=""
+[[ "$(id -u)" == "0" ]] || SUDO="sudo"
+${SUDO} dnf install -y --setopt=install_weak_deps=False rpm-build rpmdevtools dnf-plugins-core git cargo rust xz >/dev/null
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "${WORK}"' EXIT
+NAME="ro-pulse-${VERSION}"
+
+# Kaynak: commit'lenmiş ağaç (git yoksa çalışma kopyası).
+mkdir -p "${WORK}/SOURCES" "${WORK}/src"
+if git -C "${ROOT}" rev-parse HEAD >/dev/null 2>&1; then
+    git -C "${ROOT}" config --global --add safe.directory "${ROOT}" 2>/dev/null || true
+    git -C "${ROOT}" archive --format=tar --prefix="${NAME}/" HEAD | tar -x -C "${WORK}/src"
+else
+    mkdir -p "${WORK}/src/${NAME}"
+    tar -C "${ROOT}" --exclude=./target --exclude=./.git -cf - . | tar -x -C "${WORK}/src/${NAME}"
+fi
+tar -C "${WORK}/src" -czf "${WORK}/SOURCES/${NAME}.tar.gz" "${NAME}"
+
+# Rust bağımlılıkları.
+(
+    cd "${WORK}/src/${NAME}"
+    cargo vendor --locked vendor > vendor-config.toml
+    tar -cJf "${WORK}/SOURCES/${NAME}-vendor.tar.xz" vendor vendor-config.toml
+)
+
+SPEC="${WORK}/src/${NAME}/packaging/ro-pulse.spec"
+${SUDO} dnf builddep -y --setopt=install_weak_deps=False --define "ro_version ${VERSION}" "${SPEC}" >/dev/null
+
+rpmbuild -ba "${SPEC}" \
+    --define "_topdir ${WORK}" \
+    --define "ro_version ${VERSION}" \
+    --define "dist .fc44"
+
+find "${WORK}/RPMS" "${WORK}/SRPMS" -name '*.rpm' -exec cp -v {} "${OUTDIR}/" \;
