@@ -49,7 +49,7 @@ Requires:       plasma-workspace
 Requires:       plasma5support
 Recommends:     kdeplasma-addons
 Recommends:     bluez
-Requires:       systemsettings
+Requires:       plasma-systemsettings
 
 %description
 Ro Pulse shows the playing media, volume and brightness changes, notifications,
