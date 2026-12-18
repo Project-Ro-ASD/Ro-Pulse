@@ -1,0 +1,5 @@
+/target/
+/out/
+*.rpm
+*.tar.gz
+/measure/*.log
