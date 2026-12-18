@@ -66,6 +66,10 @@ cp vendor-config.toml .cargo/config.toml
 
 %build
 export CARGO_HOME="$PWD/.cargo-home"
+# Fedora'nın Rust bayrakları tam hata ayıklama bilgisi ister; Rune ile bağlama adımı bellekte çok büyüyor
+# (konteynerde OOM). debuginfo paketi üretilmediğinden kapatılır.
+export RUSTFLAGS="-Copt-level=3 -Cdebuginfo=0 -Cforce-frame-pointers=yes"
+export CARGO_BUILD_JOBS=4
 cargo build --release --offline --frozen -p pulse-ui
 for part in helpers/weather kcm; do
     cmake -S "$part" -B "build/$part" -G Ninja \
@@ -77,6 +81,7 @@ done
 
 %check
 export CARGO_HOME="$PWD/.cargo-home"
+export RUSTFLAGS="-Copt-level=3 -Cdebuginfo=0 -Cforce-frame-pointers=yes"
 cargo test --release --offline --frozen -p pulse-core -p pulse-sources
 desktop-file-validate data/org.projectro.Pulse.desktop
 
