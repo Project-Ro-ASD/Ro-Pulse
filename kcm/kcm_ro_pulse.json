@@ -1,0 +1,14 @@
+{
+    "KPlugin": {
+        "Description": "Live island at the top of the screen",
+        "Description[tr]": "Ekranın üstündeki canlı ada",
+        "Icon": "preferences-desktop-notification-bell",
+        "License": "GPL-3.0-or-later",
+        "Name": "Ro Pulse",
+        "Name[tr]": "Ro Pulse"
+    },
+    "X-KDE-Keywords": "island,pulse,music,notifications,volume,brightness,clipboard,weather,timer,bluetooth",
+    "X-KDE-Keywords[tr]": "ada,pulse,müzik,bildirim,ses,parlaklık,pano,hava durumu,zamanlayıcı,bluetooth",
+    "X-KDE-System-Settings-Parent-Category": "appearance",
+    "X-KDE-Weight": 80
+}
