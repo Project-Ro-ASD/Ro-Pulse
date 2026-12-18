@@ -164,6 +164,10 @@ void RoPulse::updateCurrentPreset()
     for (const QString &name : PresetNames) {
         const QVariantMap values = presetValues(name);
         const bool equal = std::all_of(items.cbegin(), items.cend(), [&values](const KConfigSkeletonItem *item) {
+            // Açma/kapatma hazır ayarın parçası değil.
+            if (item->name() == u"Enabled"_s) {
+                return true;
+            }
             return item->isEqual(values.value(item->name(), item->getDefault()));
         });
         if (equal) {
@@ -186,6 +190,9 @@ void RoPulse::applyPreset(const QString &name)
     // Through the generated setters, so QML bindings and the "changed" state follow.
     const auto items = settings()->items();
     for (const KConfigSkeletonItem *item : items) {
+        if (item->name() == u"Enabled"_s) {
+            continue; // Hazır ayar Pulse'u açıp kapatmaz.
+        }
         settings()->setProperty(propertyName(item->name()).constData(), values.value(item->name(), item->getDefault()));
     }
 }
@@ -313,9 +320,16 @@ void RoPulse::save()
     KQuickManagedConfigModule::save();
 
     // Ask a running Pulse to re-read ro-pulserc and rorc. Not started if missing; errors are ignored.
+    // Kapatıldıysa Pulse bu çağrıda kendini kapatır (Enabled=false).
     auto message = QDBusMessage::createMethodCall(u"org.ro.Pulse"_s, u"/org/ro/Pulse"_s, u"org.ro.Pulse"_s, u"Reload"_s);
     message.setAutoStartService(false);
     QDBusConnection::sessionBus().send(message);
+
+    // Açıldıysa hemen başlat (çalışıyorsa systemd bir şey yapmaz). Oturum açılışında birim zaten başlar;
+    // Pulse Enabled=false okursa hemen çıkar.
+    if (settings()->enabled()) {
+        QProcess::startDetached(u"systemctl"_s, {u"--user"_s, u"start"_s, u"ro-pulse.service"_s});
+    }
 }
 
 #include "ropulse.moc"

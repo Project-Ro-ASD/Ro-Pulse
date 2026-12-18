@@ -372,3 +372,18 @@ msgid ""
 msgstr ""
 "Konum, paneldeki Ro hava durumu bileşeniyle ortaktır. Hava verisi KDE'nin "
 "hava durumu hizmetinden gelir."
+
+msgctxt "@option:check"
+msgid "Use Ro Pulse"
+msgstr "Ro Pulse'u kullan"
+
+msgctxt "@info"
+msgid "The live island at the top of the screen."
+msgstr "Ekranın üstündeki canlı ada."
+
+msgctxt "@info"
+msgid ""
+"Ro Pulse is off: the island does not run and does not start with the "
+"session."
+msgstr ""
+"Ro Pulse kapalı: ada çalışmaz ve oturumla birlikte başlamaz."

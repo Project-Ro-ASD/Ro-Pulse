@@ -44,7 +44,38 @@ KCM.SimpleKCM {
         return preset ? preset.description : "";
     }
 
+    // Pulse'u tamamen açıp kapatan anahtar; kapalıyken diğer ayarlar devre dışı.
+    header: ColumnLayout {
+        spacing: Kirigami.Units.smallSpacing
+
+        QQC2.Switch {
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            Layout.topMargin: Kirigami.Units.largeSpacing
+            text: i18nc("@option:check", "Use Ro Pulse")
+            checked: kcm.settings.enabled
+            onToggled: kcm.settings.enabled = checked
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.leftMargin: Kirigami.Units.gridUnit
+            Layout.rightMargin: Kirigami.Units.gridUnit
+            Layout.bottomMargin: Kirigami.Units.largeSpacing
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: kcm.settings.enabled
+                  ? i18nc("@info", "The live island at the top of the screen.")
+                  : i18nc("@info", "Ro Pulse is off: the island does not run and does not start with the session.")
+        }
+
+        Kirigami.Separator {
+            Layout.fillWidth: true
+        }
+    }
+
     Kirigami.FormLayout {
+        enabled: kcm.settings.enabled
+
         // ---- Presets ------------------------------------------------------
 
         Kirigami.Separator {

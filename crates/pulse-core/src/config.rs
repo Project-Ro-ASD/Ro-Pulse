@@ -96,6 +96,8 @@ impl Default for Modules {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Config {
+    /// `false`: Pulse hiç çalışmaz (açılışta ve ayar yeniden okununca hemen çıkar).
+    pub enabled: bool,
     pub surface: Surface,
     pub accent: Accent,
     pub art: Art,
@@ -118,6 +120,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Config {
+            enabled: true,
             surface: Surface::default(),
             accent: Accent::default(),
             art: Art::default(),
@@ -145,6 +148,7 @@ impl Config {
         let g = |k: &str| ini.get(GENERAL, k);
         let m = |k: &str, def: bool| ini.bool(MODULES, k).unwrap_or(def);
         Config {
+            enabled: ini.bool(GENERAL, "Enabled").unwrap_or(d.enabled),
             surface: g("Surface").and_then(Surface::from_key).unwrap_or(d.surface),
             accent: g("Accent").and_then(Accent::from_key).unwrap_or(d.accent),
             art: g("AlbumArt").and_then(Art::from_key).unwrap_or(d.art),
@@ -176,6 +180,7 @@ impl Config {
     pub fn to_ini(&self) -> Ini {
         let mut ini = Ini::default();
         let b = |v: bool| if v { "true" } else { "false" };
+        ini.set(GENERAL, "Enabled", b(self.enabled));
         ini.set(GENERAL, "Surface", self.surface.key());
         ini.set(GENERAL, "Accent", self.accent.key());
         ini.set(GENERAL, "AlbumArt", self.art.key());

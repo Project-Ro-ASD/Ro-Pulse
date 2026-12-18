@@ -187,6 +187,10 @@ impl Ui {
         self.pulse.weather_error = None;
         self.weather_asked = false;
         let config = Config::load();
+        if !config.enabled {
+            eprintln!("ro-pulse: Sistem Ayarları'ndan kapatıldı, çıkılıyor");
+            std::process::exit(0);
+        }
         let restart = config.modules != self.pulse.config.modules || config.game_apps != self.pulse.config.game_apps;
         let geometry = config.position != self.pulse.config.position || config.size != self.pulse.config.size;
         self.pulse.set_config(config);

@@ -63,6 +63,11 @@ fn main() {
     let demo = args.iter().any(|a| a == "--demo");
     let cpu = args.iter().any(|a| a == "--cpu");
     let config = Config::load();
+    if !config.enabled {
+        // Sistem Ayarları'ndan kapatıldı: hiç başlamadan çık (systemd yeniden başlatmaz, çıkış başarılı).
+        eprintln!("ro-pulse: Sistem Ayarları'ndan kapatılmış (ro-pulserc Enabled=false), çıkılıyor");
+        return;
+    }
 
     let mut app = App::new(AppSpec::new("Ro Pulse", (1.0, 1.0), || (), |_: &(), _| el())).windowless();
 

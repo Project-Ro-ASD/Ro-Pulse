@@ -12,6 +12,10 @@
   <kcfgfile name="ro-pulserc"/>
 
   <group name="General">
+    <entry name="Enabled" type="Bool">
+      <label>Run Ro Pulse (when off, it stops and does not start with the session)</label>
+      <default>true</default>
+    </entry>
     <entry name="Surface" type="String">
       <label>Island surface: black, gray, glass, accent, ro</label>
       <default>black</default>

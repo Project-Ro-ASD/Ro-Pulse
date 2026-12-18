@@ -17,6 +17,8 @@ değil, aşağıdaki dizgelerle saklanır. Mantıksal değerler `true` / `false`
 
 | Anahtar | Değerler | Varsayılan | Anlamı |
 |---|---|---|---|
+| `Enabled` | `true`, `false` | `true` | Ro Pulse'u kullan. `false` iken Pulse açılışta ve ayar yeniden okununca hemen çıkar; sayfa açınca `systemctl --user start ro-pulse` ile başlatır |
+| `GameApps` | virgülle ayrılmış uygulama kimlikleri | boş | Tam ekranda oyun sayılacak ek uygulamalar (ada hiç gelmez). Steam/Proton, Wine, gamescope, Lutris, Heroic kendiliğinden tanınır |
 | `Surface` | `black`, `gray`, `glass`, `accent`, `ro` | `black` | Ada rengi: siyah, koyu gri, yarı saydam, vurgu tonu, Ro teması (Complementary) |
 | `Accent` | `blue`, `green`, `orange`, `purple`, `pink`, `system` | `blue` | Vurgu rengi; `system` sistemin vurgu rengini (kdeglobals) izler |
 | `AlbumArt` | `off`, `blur`, `vivid` | `blur` | Müzik çalarken albüm kapağının adanın arkasına yayılması |
