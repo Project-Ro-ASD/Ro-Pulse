@@ -14,15 +14,31 @@ gömülmez.
 
 | Yol | Ne |
 |---|---|
-| `crates/` | Rust kaynakları (Cargo çalışma alanı) |
-| `docs/ARCHITECTURE.md` | Mimari, bileşenler ve kararlar |
-| `docs/MEASUREMENTS.md` | Bellek ve CPU ölçümleri |
+| `crates/pulse-core` | Durum makinesi, görünürlük kuralları, ayarlar (`ro-pulserc`) |
+| `crates/pulse-sources` | KDE veri kaynakları: MPRIS, Plasma göstergeleri, bildirimler, Klipper, BlueZ, pencere durumu, hava |
+| `crates/pulse-ui` | Ada (Rune), `ro-pulse` ikilisi |
+| `helpers/weather` | `ro-pulse-weather`: KDE hava motorundan JSON |
+| `kcm/` | Sistem Ayarları › Görünüş ve Stil › Ro Pulse |
+| `data/`, `kwin/` | systemd kullanıcı birimi, `.desktop`, yedek KWin betiği |
+| `packaging/`, `tools/` | RPM spec, `tools/build-rpm`, `tools/project-ci`, `tools/measure.sh` |
+| `docs/` | Mimari, ayarlar, ölçümler |
 | `prototype/` | Tasarım taslakları (HTML). `ro-pulse-v3.html` güncel görünüm |
 
 ## Derleme
 
 ```sh
-cargo build --release
+cargo build --release                      # yalnız ada
+cargo run -p pulse-ui --release -- --demo  # KDE olmadan örnek olaylarla
+tools/build-rpm 0.1.0 x86_64 out/          # Fedora 44 RPM (gerekirse podman konteynerinde)
+```
+
+## Deneme (VM)
+
+```sh
+sudo dnf install ./ro-pulse-0.1.0-1.fc44.x86_64.rpm
+systemctl --user start ro-pulse            # sonraki oturumlarda kendiliğinden başlar
+busctl --user call org.ro.Pulse /org/ro/Pulse org.ro.Pulse OpenPage s music
+tools/measure.sh $(pgrep -x ro-pulse) 10   # bellek ve CPU
 ```
 
 Gerekenler: Rust 1.99 ya da üstü (Fedora 44'te `rust`, `cargo`), çalışma anında `libxkbcommon` ve
