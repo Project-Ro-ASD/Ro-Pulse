@@ -1,0 +1,382 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Müzik: MPRIS (`org.mpris.MediaPlayer2.*`).
+//!
+//! Tüm oynatıcıların `PropertiesChanged` ve `Seeked` sinyalleri tek bir eşleşme kuralıyla dinlenir. Etkin
+//! oynatıcı: en son "Playing" olan; çalan yoksa en son duraklatılan. Konum yoklanmaz: bir kez okunur, çekirdek
+//! geçen süre ve `Rate` ile hesaplar, `Seeked` gelince düzeltir.
+//!
+//! Kapak (`mpris:artUrl`): `file://` doğrudan; `http(s)://` bir kez indirilip `~/.cache/ro-pulse/art/`'a konur.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::time::Instant;
+
+use futures_lite::StreamExt;
+use pulse_core::event::{Music, Playback};
+use pulse_core::Event;
+use zbus::fdo::{DBusProxy, PropertiesProxy};
+use zbus::message::Type;
+use zbus::names::InterfaceName;
+use zbus::zvariant::OwnedValue;
+use zbus::{MatchRule, MessageStream, Proxy};
+
+use crate::{Command, Msg, Sink, log};
+
+const PREFIX: &str = "org.mpris.MediaPlayer2.";
+const PATH: &str = "/org/mpris/MediaPlayer2";
+const PLAYER: &str = "org.mpris.MediaPlayer2.Player";
+
+struct Player {
+    name: String,
+    unique: String,
+    identity: String,
+    props: HashMap<String, OwnedValue>,
+    position_us: i64,
+    /// Son "Playing" ya da "Paused" olduğu an; etkin oynatıcı seçimi için.
+    last_active: Option<Instant>,
+    art: Option<PathBuf>,
+}
+
+impl Player {
+    fn playback(&self) -> Playback {
+        match self.props.get("PlaybackStatus").and_then(|v| <&str>::try_from(v).ok()) {
+            Some("Playing") => Playback::Playing,
+            Some("Paused") => Playback::Paused,
+            _ => Playback::Stopped,
+        }
+    }
+
+    fn meta(&self) -> HashMap<String, OwnedValue> {
+        self.props
+            .get("Metadata")
+            .and_then(|v| HashMap::<String, OwnedValue>::try_from(v.try_clone().ok()?).ok())
+            .unwrap_or_default()
+    }
+
+    fn music(&self) -> Music {
+        let meta = self.meta();
+        let s = |k: &str| meta.get(k).and_then(|v| <&str>::try_from(v).ok()).unwrap_or("").to_owned();
+        let artist = meta
+            .get("xesam:artist")
+            .and_then(|v| Vec::<String>::try_from(v.try_clone().ok()?).ok())
+            .map(|a| a.join(", "))
+            .unwrap_or_default();
+        let length = meta
+            .get("mpris:length")
+            .and_then(|v| i64::try_from(v).ok().or_else(|| u64::try_from(v).ok().map(|u| u as i64)))
+            .unwrap_or(0);
+        let b = |k: &str| self.props.get(k).and_then(|v| bool::try_from(v).ok()).unwrap_or(false);
+        let mut title = s("xesam:title");
+        if title.is_empty() {
+            title = s("xesam:url").rsplit('/').next().unwrap_or_default().to_owned();
+        }
+        Music {
+            player: self.name.clone(),
+            identity: self.identity.clone(),
+            playback: self.playback(),
+            title,
+            artist,
+            art: self.art.clone(),
+            length_us: length,
+            position_us: self.position_us,
+            rate: self.props.get("Rate").and_then(|v| f64::try_from(v).ok()).unwrap_or(1.0),
+            can_next: b("CanGoNext"),
+            can_previous: b("CanGoPrevious"),
+        }
+    }
+
+    fn art_url(&self) -> Option<String> {
+        self.meta().get("mpris:artUrl").and_then(|v| <&str>::try_from(v).ok()).map(str::to_owned).filter(|s| !s.is_empty())
+    }
+}
+
+struct State {
+    conn: zbus::Connection,
+    sink: Sink,
+    players: Vec<Player>,
+    last_sent: Option<Music>,
+}
+
+impl State {
+    async fn add(&mut self, name: &str) {
+        if self.players.iter().any(|p| p.name == name) {
+            return;
+        }
+        let Ok(dbus) = DBusProxy::new(&self.conn).await else { return };
+        let Ok(unique) = dbus.get_name_owner(name.try_into().unwrap_or_else(|_| unreachable!())).await else { return };
+        let mut p = Player {
+            name: name.to_owned(),
+            unique: unique.to_string(),
+            identity: String::new(),
+            props: HashMap::new(),
+            position_us: 0,
+            last_active: None,
+            art: None,
+        };
+        if let Ok(props) = self.props(name).await {
+            if let Ok(all) = props.get_all(iface(PLAYER)).await {
+                p.props = all;
+            }
+            if let Ok(v) = props.get(iface("org.mpris.MediaPlayer2"), "Identity").await {
+                p.identity = String::try_from(v).unwrap_or_default();
+            }
+        }
+        p.position_us = p.props.get("Position").and_then(|v| i64::try_from(v).ok()).unwrap_or(0);
+        if p.playback() != Playback::Stopped {
+            p.last_active = Some(Instant::now());
+        }
+        self.players.push(p);
+        let idx = self.players.len() - 1;
+        self.resolve_art(idx).await;
+    }
+
+    async fn props(&self, name: &str) -> zbus::Result<PropertiesProxy<'static>> {
+        PropertiesProxy::builder(&self.conn).destination(name.to_owned())?.path(PATH)?.build().await
+    }
+
+    async fn refresh_position(&mut self, idx: usize) {
+        let name = self.players[idx].name.clone();
+        if let Ok(props) = self.props(&name).await {
+            if let Ok(v) = props.get(iface(PLAYER), "Position").await {
+                self.players[idx].position_us = i64::try_from(v).unwrap_or(0);
+            }
+        }
+    }
+
+    async fn resolve_art(&mut self, idx: usize) {
+        let url = self.players[idx].art_url();
+        self.players[idx].art = match url {
+            None => None,
+            Some(u) if u.starts_with("file://") => Some(PathBuf::from(percent_decode(&u["file://".len()..]))),
+            Some(u) if u.starts_with("http://") || u.starts_with("https://") => blocking::unblock(move || download(&u)).await,
+            Some(_) => None,
+        };
+    }
+
+    fn active(&self) -> Option<&Player> {
+        self.players
+            .iter()
+            .filter(|p| p.playback() == Playback::Playing)
+            .max_by_key(|p| p.last_active)
+            .or_else(|| self.players.iter().filter(|p| p.playback() == Playback::Paused).max_by_key(|p| p.last_active))
+    }
+
+    fn publish(&mut self) {
+        let now = self.active().map(Player::music);
+        // Konum farkı tek başına yeniden gönderim gerektirmez (Seeked ayrı gider).
+        let same = match (&now, &self.last_sent) {
+            (Some(a), Some(b)) => Music { position_us: 0, ..a.clone() } == Music { position_us: 0, ..b.clone() },
+            (None, None) => true,
+            _ => false,
+        };
+        if same {
+            return;
+        }
+        match &now {
+            Some(m) => (self.sink)(Msg::Event(Event::MusicChanged(m.clone()))),
+            None => (self.sink)(Msg::Event(Event::MusicGone)),
+        }
+        self.last_sent = now;
+    }
+}
+
+fn iface(s: &'static str) -> InterfaceName<'static> {
+    InterfaceName::from_static_str_unchecked(s)
+}
+
+pub async fn run(conn: zbus::Connection, sink: Sink, commands: async_channel::Receiver<Command>) {
+    if let Err(e) = run_inner(conn, sink, commands).await {
+        log("müzik", e);
+    }
+}
+
+async fn run_inner(conn: zbus::Connection, sink: Sink, commands: async_channel::Receiver<Command>) -> zbus::Result<()> {
+    let dbus = DBusProxy::new(&conn).await?;
+    let mut owners = dbus.receive_name_owner_changed().await?;
+    let changed_rule = MatchRule::builder()
+        .msg_type(Type::Signal)
+        .interface("org.freedesktop.DBus.Properties")?
+        .member("PropertiesChanged")?
+        .path(PATH)?
+        .build();
+    let seeked_rule = MatchRule::builder().msg_type(Type::Signal).interface(PLAYER)?.member("Seeked")?.path(PATH)?.build();
+    let mut changed = MessageStream::for_match_rule(changed_rule, &conn, Some(64)).await?;
+    let mut seeked = MessageStream::for_match_rule(seeked_rule, &conn, Some(16)).await?;
+
+    let mut st = State { conn: conn.clone(), sink, players: Vec::new(), last_sent: None };
+    for name in dbus.list_names().await? {
+        if name.as_str().starts_with(PREFIX) {
+            st.add(name.as_str()).await;
+        }
+    }
+    st.publish();
+
+    enum Ev {
+        Owner(zbus::fdo::NameOwnerChanged),
+        Changed(zbus::Message),
+        Seeked(zbus::Message),
+        Cmd(Command),
+        End,
+    }
+
+    loop {
+        let ev = futures_lite::future::or(
+            futures_lite::future::or(
+                async { owners.next().await.map_or(Ev::End, Ev::Owner) },
+                async { changed.next().await.and_then(Result::ok).map_or(Ev::End, Ev::Changed) },
+            ),
+            futures_lite::future::or(
+                async { seeked.next().await.and_then(Result::ok).map_or(Ev::End, Ev::Seeked) },
+                async { commands.recv().await.map_or(Ev::End, Ev::Cmd) },
+            ),
+        )
+        .await;
+
+        match ev {
+            Ev::End => break,
+            Ev::Owner(sig) => {
+                let Ok(args) = sig.args() else { continue };
+                let name = args.name().as_str();
+                if !name.starts_with(PREFIX) {
+                    continue;
+                }
+                st.players.retain(|p| p.name != name);
+                if args.new_owner().is_some() {
+                    st.add(name).await;
+                }
+                st.publish();
+            }
+            Ev::Changed(msg) => {
+                let Some(sender) = msg.header().sender().map(|s| s.to_string()) else { continue };
+                let Some(idx) = st.players.iter().position(|p| p.unique == sender) else { continue };
+                let Ok((iface_name, props, _)) =
+                    msg.body().deserialize::<(String, HashMap<String, OwnedValue>, Vec<String>)>()
+                else {
+                    continue;
+                };
+                if iface_name == "org.mpris.MediaPlayer2" {
+                    if let Some(v) = props.get("Identity") {
+                        st.players[idx].identity = String::try_from(v.try_clone()?).unwrap_or_default();
+                    }
+                    st.publish();
+                    continue;
+                }
+                if iface_name != PLAYER {
+                    continue;
+                }
+                let old_art = st.players[idx].art_url();
+                let meta_changed = props.contains_key("Metadata");
+                let status_changed = props.contains_key("PlaybackStatus");
+                st.players[idx].props.extend(props);
+                if status_changed {
+                    if st.players[idx].playback() != Playback::Stopped {
+                        st.players[idx].last_active = Some(Instant::now());
+                    }
+                }
+                if meta_changed || status_changed {
+                    st.refresh_position(idx).await;
+                }
+                if st.players[idx].art_url() != old_art {
+                    st.resolve_art(idx).await;
+                }
+                st.publish();
+            }
+            Ev::Seeked(msg) => {
+                let Some(sender) = msg.header().sender().map(|s| s.to_string()) else { continue };
+                let Ok((pos,)) = msg.body().deserialize::<(i64,)>() else { continue };
+                if let Some(p) = st.players.iter_mut().find(|p| p.unique == sender) {
+                    p.position_us = pos;
+                }
+                if st.active().is_some_and(|p| p.unique == sender) {
+                    (st.sink)(Msg::Event(Event::MusicSeeked(pos)));
+                }
+            }
+            Ev::Cmd(cmd) => {
+                let Some(name) = st.active().map(|p| p.name.clone()) else { continue };
+                let method = match cmd {
+                    Command::PlayPause => "PlayPause",
+                    Command::Next => "Next",
+                    Command::Previous => "Previous",
+                    _ => continue,
+                };
+                let r = async {
+                    Proxy::new(&conn, name.as_str(), PATH, PLAYER).await?.call_method(method, &()).await.map(|_| ())
+                }
+                .await;
+                if let Err(e) = r {
+                    log("müzik", format!("{method}: {e}"));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn percent_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Ok(b) = u8::from_str_radix(std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("zz"), 16) {
+                out.push(b);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+pub(crate) fn cache_dir() -> Option<PathBuf> {
+    std::env::var_os("XDG_CACHE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
+        .map(|d| d.join("ro-pulse"))
+}
+
+/// Uzak kapağı bir kez indirir; aynı adres için önbellekteki dosyayı döndürür. En çok 4 MiB.
+fn download(url: &str) -> Option<PathBuf> {
+    use std::hash::{Hash, Hasher};
+    let dir = cache_dir()?.join("art");
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    url.hash(&mut h);
+    let path = dir.join(format!("{:016x}", h.finish()));
+    if path.exists() {
+        return Some(path);
+    }
+    std::fs::create_dir_all(&dir).ok()?;
+    let agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(6))).build().new_agent();
+    let mut resp = agent.get(url).call().ok()?;
+    let bytes = resp.body_mut().with_config().limit(4 * 1024 * 1024).read_to_vec().ok()?;
+    let tmp = path.with_extension("part");
+    std::fs::write(&tmp, bytes).ok()?;
+    std::fs::rename(&tmp, &path).ok()?;
+    prune(&dir);
+    Some(path)
+}
+
+/// Önbellekte en çok 64 kapak tutar; eskileri siler.
+fn prune(dir: &std::path::Path) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let mut files: Vec<_> = rd.filter_map(Result::ok).filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).collect();
+    if files.len() <= 64 {
+        return;
+    }
+    files.sort();
+    for (_, p) in files.iter().take(files.len() - 64) {
+        let _ = std::fs::remove_file(p);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn yuzde_kodlamasi_cozulur() {
+        assert_eq!(super::percent_decode("/home/a/M%C3%BCzik/kapak%20(1).jpg"), "/home/a/Müzik/kapak (1).jpg");
+        assert_eq!(super::percent_decode("/a%2"), "/a%2");
+    }
+}

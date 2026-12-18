@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/pulse-core", "crates/pulse-ui"]
+members = ["crates/pulse-core", "crates/pulse-sources", "crates/pulse-ui"]
 
 [workspace.package]
 version = "0.1.0"
