@@ -18,6 +18,7 @@ mod mpris;
 mod notifications;
 mod osd;
 pub mod plasma_osd;
+pub mod state;
 pub mod weather;
 mod windowstate;
 
@@ -38,6 +39,12 @@ pub enum Control {
     /// Belirli bir sayfayla aç (kısayollar ve deneme için).
     OpenPage(pulse_core::Page),
     Close,
+    /// Kilit ekranından (docs/STATE.md).
+    PlayPause,
+    Next,
+    Previous,
+    TimerToggle,
+    DismissPopup,
 }
 
 /// Arayüzden kaynaklara giden komutlar.

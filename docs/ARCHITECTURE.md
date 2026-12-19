@@ -128,6 +128,13 @@ Merkezi'nde durur. Kontrol Merkezi (ro-widgets) ve bildirim balonları (Ro-KDE-P
 kapatır, kapanınca geri açar. Ayrıntı: `docs/PLACEMENT.md`. Bu karar §1'deki "Control Center'dan hiçbir şey
 kaldırılmaz" ve "çift gösterim bilerek kabul edilir" maddelerinin yerine geçer.
 
+### Kilit ekranında ada (karar 2026-12-19)
+
+Kilitliyken KWin yalnız kilit ekranını çizer; Pulse'un yüzeyini oraya çıkarmak güvenlik açığı olur. Bu yüzden
+Pulse durumunu `org.ro.Pulse` üzerinde yayımlar (özellikler, `Snapshot()`, `StateChanged`), Ro kilit ekranı
+adayı QML ile kendisi çizer (Ro-KDE-Plasma-Login). Bildirim başlığı ve metni, pano ve hava hiç yayımlanmaz.
+Ayrıntı: `docs/STATE.md`.
+
 ## 8. Ölçüm yöntemi
 
 - Bellek: `/proc/<pid>/smaps_rollup` → RSS, PSS ve özel (USS = `Private_Clean + Private_Dirty`). Ana ölçüt
