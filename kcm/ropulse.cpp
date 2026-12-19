@@ -94,7 +94,6 @@ QVariantMap presetValues(const QString &name)
     if (name == u"ro"_s) {
         return {
             {u"Surface"_s, u"ro"_s},
-            {u"Accent"_s, u"system"_s},
             {u"AlbumArt"_s, u"off"_s},
         };
     }

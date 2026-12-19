@@ -245,6 +245,20 @@ msgctxt "@item:inlistbox full-screen windows"
 msgid "Never show"
 msgstr "Hiç gösterme"
 
+msgctxt "@label:spinbox"
+msgid "Hide the top line after:"
+msgstr "Üstteki çizgiyi gizle:"
+
+msgctxt "@item:valuesuffix spinbox"
+msgid "%1 second"
+msgid_plural "%1 seconds"
+msgstr[0] "%1 sn sonra"
+msgstr[1] "%1 sn sonra"
+
+msgctxt "@info"
+msgid "Over a maximized or full-screen window the island shrinks to a thin line, then the line disappears too. The next event brings the island back."
+msgstr "Büyütülmüş ya da tam ekran pencerenin üstünde ada önce ince bir çizgiye küçülür, sonra çizgi de kaybolur. Sonraki olay adayı geri getirir."
+
 msgctxt "@label:listbox"
 msgid "Open:"
 msgstr "Açılma:"

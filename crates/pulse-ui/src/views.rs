@@ -82,11 +82,18 @@ pub fn view(s: &Ui, _cx: &mut Cx<Ui>) -> El {
     let top = if handle { style::HANDLE_TOP } else { style::TOP };
     // İmleç bölgesi: adanın üstündeki ince şerit de adaya sayılır. Ada bardan açılınca imleç en üstte kalır;
     // şerit sayılmasaydı ada "imleç dışarıda" diye kapanıp bar yeniden açılır, durmadan döngüye girerdi.
+    //
+    // Açıkken bölge yanlardan ve alttan görünmez bir payla büyür: payın içindeki imleç adayı açık tutar ve
+    // tıklamalar adayı kapatmaz; dışarı tıklama yakalayıcısı bu bölgeyi delik olarak alır (Ui::set_area).
+    let margin = if s.pulse.is_open() && !handle { crate::ui::MARGIN } else { 0.0 };
     let area = col()
         .key("hover-area")
         .items_center()
+        .px(margin)
+        .pb(margin)
         .hit()
         .on_hover_change(|s: &mut Ui, over, _| s.hover(over))
+        .on_layout(|s: &mut Ui, r| s.set_area(r))
         .child(el().key("top").w_full().h(top).motion(rune::Spring::new(0.45, 0.22)))
         .child(wrap);
     col().key("root").w_full().h_full().items_center().child(area)

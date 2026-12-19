@@ -22,7 +22,7 @@
     </entry>
     <entry name="Accent" type="String">
       <label>Accent color: blue, green, orange, purple, pink, system</label>
-      <default>blue</default>
+      <default>system</default>
     </entry>
     <entry name="AlbumArt" type="String">
       <label>Album art behind the island while music plays: off, blur, vivid</label>
@@ -63,6 +63,12 @@
     <entry name="VolumeMusicControls" type="Bool">
       <label>Show track controls in the volume indicator while music plays</label>
       <default>true</default>
+    </entry>
+    <entry name="HandleTimeout" type="Int">
+      <label>Seconds the top line stays over a window that covers the screen once the island hides</label>
+      <default>10</default>
+      <min>1</min>
+      <max>60</max>
     </entry>
   </group>
 
