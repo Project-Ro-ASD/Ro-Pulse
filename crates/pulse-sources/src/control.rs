@@ -364,10 +364,22 @@ async fn watch_lock(conn: zbus::Connection) -> zbus::Result<()> {
     enum Got {
         Active(Option<bool>),
         AboutToLock,
+        Recheck,
         Ended,
     }
+    // AboutToLock'tan sonra kilit gerçekleşmezse (iptal) ActiveChanged gelmez: bu andan sonra asıl durum sorulur.
+    let mut recheck: Option<std::time::Instant> = None;
     loop {
-        let got = futures_lite::future::or(
+        let timer = async {
+            match recheck {
+                Some(at) => {
+                    async_io::Timer::at(at).await;
+                    Got::Recheck
+                }
+                None => std::future::pending().await,
+            }
+        };
+        let signals = futures_lite::future::or(
             async {
                 match active.next().await {
                     Some(msg) => Got::Active(msg.body().deserialize::<bool>().ok()),
@@ -380,16 +392,19 @@ async fn watch_lock(conn: zbus::Connection) -> zbus::Result<()> {
                     None => Got::Ended,
                 }
             },
-        )
-        .await;
-        match got {
-            Got::Active(Some(on)) => set_locked(on),
+        );
+        match futures_lite::future::or(signals, timer).await {
+            Got::Active(Some(on)) => {
+                recheck = None;
+                set_locked(on);
+            }
             Got::Active(None) => {}
             Got::AboutToLock => {
                 set_locked(true);
-                // Kilit iptal edildiyse ActiveChanged gelmez: bir süre sonra asıl durumu sor. Bu arada gelen
-                // ActiveChanged sinyalleri akışta bekler, kaybolmaz.
-                async_io::Timer::after(Duration::from_secs(10)).await;
+                recheck = Some(std::time::Instant::now() + Duration::from_secs(10));
+            }
+            Got::Recheck => {
+                recheck = None;
                 if let Ok(on) = saver.call::<_, _, bool>("GetActive", &()).await {
                     set_locked(on);
                 }
