@@ -122,6 +122,7 @@ install -Dm0644 kwin/ro-pulse-covered/contents/code/main.js %{buildroot}%{_datad
 * Sat Dec 19 2026 minitheguitarist - 0.1.2-1
 - Kilit ekranı için durum D-Bus'ta (org.ro.Pulse özellikleri, Snapshot, StateChanged) ve
   PlayPause, Next, Previous, TimerToggle, DismissPopup yöntemleri.
+- Kontrol Merkezi kaydırıcısıyla değişen parlaklık da adada gösterilir.
 
 * Sat Dec 19 2026 minitheguitarist - 0.1.1-1
 - 0.1.0 ile aynı içerik; ilk release iş akışı yayımlanmış release sanıp durmuştu.
