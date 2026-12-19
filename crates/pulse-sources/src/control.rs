@@ -92,7 +92,12 @@ pub async fn serve(conn: zbus::Connection, sink: Sink) {
         log("dbus", format!("/org/ro/Pulse yayımlanamadı: {e}"));
         return;
     }
-    if let Err(e) = conn.request_name("org.ro.Pulse").await {
-        log("dbus", format!("org.ro.Pulse adı alınamadı (başka bir Pulse çalışıyor olabilir): {e}"));
+    // Kuyruklu istek: ad başka birindeyse (eski Pulse kapanıyor, deneme servisi) o bırakınca ad bize geçer.
+    match conn.request_name_with_flags("org.ro.Pulse", Default::default()).await {
+        Ok(zbus::fdo::RequestNameReply::InQueue) => {
+            log("dbus", "org.ro.Pulse adı başkasında; sıraya girildi, bırakılınca alınacak");
+        }
+        Ok(_) => {}
+        Err(e) => log("dbus", format!("org.ro.Pulse adı istenemedi: {e}")),
     }
 }
