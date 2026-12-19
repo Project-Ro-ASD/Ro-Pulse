@@ -93,7 +93,8 @@ pub async fn serve(conn: zbus::Connection, sink: Sink) {
         return;
     }
     // Kuyruklu istek: ad başka birindeyse (eski Pulse kapanıyor, deneme servisi) o bırakınca ad bize geçer.
-    match conn.request_name_with_flags("org.ro.Pulse", Default::default()).await {
+    // Boş bayrak gerekir: zbus'ın varsayılanı DoNotQueue içerir.
+    match conn.request_name_with_flags("org.ro.Pulse", enumflags2::BitFlags::empty()).await {
         Ok(zbus::fdo::RequestNameReply::InQueue) => {
             log("dbus", "org.ro.Pulse adı başkasında; sıraya girildi, bırakılınca alınacak");
         }

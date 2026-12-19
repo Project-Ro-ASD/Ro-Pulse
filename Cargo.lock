@@ -611,6 +611,7 @@ dependencies = [
  "async-executor",
  "async-io",
  "blocking",
+ "enumflags2",
  "futures-lite",
  "pulse-core",
  "serde",
