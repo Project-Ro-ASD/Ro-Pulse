@@ -45,9 +45,7 @@ pub fn view(s: &Ui, _cx: &mut Cx<Ui>) -> El {
         View::Open(page) => open(s, &p, page),
     };
 
-    let mut island = col().key("island").fill(p.bg).hit().on_press(|s: &mut Ui| s.press_island()).on_hover_change(
-        |s: &mut Ui, over, _| s.hover(over),
-    );
+    let mut island = col().key("island").fill(p.bg).hit().on_press(|s: &mut Ui| s.press_island());
     let size = if handle { Some(style::HANDLE) } else { style::compact_size(v) };
     island = match size {
         Some((w, h)) => {
@@ -82,7 +80,16 @@ pub fn view(s: &Ui, _cx: &mut Cx<Ui>) -> El {
     }
     // Tutamaç boyutundayken en üstte (tutamacın yerinde); büyürken yay animasyonu aşağı kaydırır.
     let top = if handle { style::HANDLE_TOP } else { style::TOP };
-    col().key("root").w_full().h_full().items_center().child(el().key("top").h(top).motion(rune::Spring::new(0.45, 0.22))).child(wrap)
+    // İmleç bölgesi: adanın üstündeki ince şerit de adaya sayılır. Ada bardan açılınca imleç en üstte kalır;
+    // şerit sayılmasaydı ada "imleç dışarıda" diye kapanıp bar yeniden açılır, durmadan döngüye girerdi.
+    let area = col()
+        .key("hover-area")
+        .items_center()
+        .hit()
+        .on_hover_change(|s: &mut Ui, over, _| s.hover(over))
+        .child(el().key("top").w_full().h(top).motion(rune::Spring::new(0.45, 0.22)))
+        .child(wrap);
+    col().key("root").w_full().h_full().items_center().child(area)
 }
 
 // ---------- parçalar ----------

@@ -81,18 +81,21 @@ karar verir; arayüz yalnız çizer. Böylece kaynaklar ve arayüz ayrı ayrı t
 - **Neden bu depoda:** Ro-KDE-KWin ve Ro-KDE-Plasma-Workspace, KDE kaynağını Ro yamalarıyla yeniden derleyen
   depolardır. Bu parça bir yama değil, yeni koddur.
 
-### Ekranı kaplayan pencere (karar 2026-12-18, VM testinden sonra)
+### Ekranı kaplayan pencere (kararlar 2026-12-18/19, VM testlerinden sonra)
 
-- **Tutamaç (karar 2026-12-19, VM testi):** ada gizliyken üst ortada minik siyah bir bar durur (ayrı, 120 × 14 pt
-  katman yüzeyi). Üstüne gelince 0,15 sn beklemeyle ya da tıklayınca ada bu bardan yaylanarak büyür; gizlenirken
-  bara küçülüp yüzey kalkar. Oyunda tutamaç da yok.
-- **Büyütülmüş pencere:** boştaki ada çekilir, çünkü ortalanmış pencere başlığının üstüne biniyordu (karar
-  2026-12-19). Müzik, zamanlayıcı ve olaylar görünür; üst kenarda bekletince açılır.
-- **Tam ekran** (tarayıcı, video): ada gizlenir; olay gelince kısa süre iner ("Ekranı kaplayan pencerede" ayarı),
-  üst ortadaki tutamaçla açılır.
-- **Tam ekran oyun:** ada hiç gelmez; olaylar da inmez. Oyun: `steam_app_*`, `*.exe`, gamescope kimlikleri; süreç
-  ortamında `SteamAppId`/`SteamGameId`/Lutris/Heroic değişkenleri; Wine/Proton ikilisi; `ro-pulserc`
-  `[General] GameApps=` listesi.
+- **Tutamaç:** ada gizliyken üst ortada minik siyah bir bar durur (ayrı, 120 × 14 pt katman yüzeyi). Üstüne
+  gelince 0,15 sn beklemeyle ya da tıklayınca ada bu bardan yaylanarak büyür; gizlenirken bara küçülüp yüzey
+  kalkar. Adanın üstündeki ince şerit de adaya sayılır (imleç tepede kalınca aç-kapa döngüsü olmasın).
+- **Büyütülmüş pencere:** boştaki ada çekilir (pencere başlığının üstüne biniyordu), tutamaç görünür. Müzik,
+  zamanlayıcı ve olaylar görünür.
+- **Tam ekran tarayıcı, medya çalmıyorken:** ada gizli, tutamaç görünür.
+- **Başka her tam ekran** (film, oynatıcı, oyun; medya çalan tarayıcı): tutamaç yok, ada kendiliğinden hiç
+  gelmez. Yalnız ses, parlaklık, mikrofon, klavye düzeni gibi Plasma göstergeleri ve müzik başlangıcı / parça
+  değişimi kısa süre iner. Bildirim (geçmişe yine yazılır), pano, cihaz ve zamanlayıcı inmez.
+- **Neden tarayıcı listesi:** "oyunu tanımak" yerine kural tersine çevrildi; tutamaç yalnız bilinen tarayıcılarda
+  (uygulama kimliği) ve o tarayıcı MPRIS'te medya çalmıyorken çıkar. Oyun tanıma kaçırsa bile tutamaç gelmez.
+  Oyun tanıma (Steam, Wine/Proton, gamescope, Lutris, Heroic, `GameApps`) yine `Screen::Game` olarak kalır.
+- "Ekranı kaplayan pencerede" ayarı: `never` hiçbir şey göstermez (göstergeler de), `show` hep gösterir.
 
 ## 6. Hava durumu (karar 2026-12-18)
 

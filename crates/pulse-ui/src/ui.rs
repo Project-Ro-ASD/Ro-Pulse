@@ -89,6 +89,8 @@ pub struct Ui {
     /// Ada tutamaçtan büyüyor / tutamağa küçülüyor.
     emerge_until: Option<Instant>,
     retreat_until: Option<Instant>,
+    /// Son kapanış: hemen ardından tutamaç tetiklenmez (imleç tepede kaldıysa aç-kapa döngüsü olmasın).
+    closed_at: Option<Instant>,
 }
 
 impl Ui {
@@ -114,6 +116,7 @@ impl Ui {
             hot_open_at: None,
             emerge_until: None,
             retreat_until: None,
+            closed_at: None,
         }
     }
 
@@ -244,6 +247,7 @@ impl Ui {
         self.hover_open_at = None;
         self.hover_close_at = None;
         if self.pulse.close() {
+            self.closed_at = Some(Instant::now());
             self.weather_asked = false;
             if let Some(me) = &self.me {
                 me.set_outside(None);
@@ -286,7 +290,9 @@ impl Ui {
 
     /// İmleç tutamağın üstüne geldi ya da ayrıldı.
     pub fn hot_hover(&mut self, over: bool) {
-        self.hot_open_at = (over && self.pulse.hot_zone()).then(|| Instant::now() + HOT_DWELL);
+        let now = Instant::now();
+        let just_closed = self.closed_at.is_some_and(|t| now.duration_since(t) < Duration::from_millis(900));
+        self.hot_open_at = (over && !just_closed && self.pulse.hot_zone()).then(|| now + HOT_DWELL);
         self.after();
     }
 

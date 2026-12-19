@@ -17,6 +17,8 @@ pub struct Music {
     pub player: String,
     /// Oynatıcının görünen adı (`Identity`).
     pub identity: String,
+    /// Oynatıcının masaüstü dosyası adı (`DesktopEntry`, ör. `firefox`, `org.kde.haruna`).
+    pub desktop_entry: String,
     pub playback: Playback,
     pub title: String,
     pub artist: String,
@@ -99,9 +101,10 @@ pub enum Screen {
     /// Büyütülmüş pencere: boştaki ada pencere başlığının üstünden çekilir; müzik, zamanlayıcı ve olaylar
     /// görünür, üst kenarda bekletince açılır.
     Maximized,
-    /// Tam ekran (tarayıcı, video…): ada gizlenir; olayda kısa iner, üst kenarda bekletince açılır.
+    /// Tam ekran. Yalnız medya çalmayan bir tarayıcıysa üstte tutamaç durur; başka her tam ekranda (film,
+    /// oyun, oynatıcı…) tutamaç yok, ada yalnız ses/parlaklık gibi göstergelerde ve parça değişiminde iner.
     Fullscreen,
-    /// Tam ekran oyun: ada hiç gelmez.
+    /// Tam ekran oyun (Steam, Wine/Proton, gamescope…): `Fullscreen` gibi, tutamaç hiç yok.
     Game,
 }
 
@@ -137,6 +140,8 @@ pub enum Event {
 
     // Pencere durumu.
     Screen(Screen),
+    /// Etkin pencerenin uygulama kimliği (tam ekranın tarayıcı mı olduğunu anlamak için).
+    ActiveApp(String),
     /// Eski arayüz (KWin betiği): `true` = tam ekran.
     Covered(bool),
 

@@ -36,6 +36,7 @@ struct App {
     manager: Option<org_kde_plasma_window_management::OrgKdePlasmaWindowManagement>,
     windows: HashMap<u32, Window>,
     screen: Option<Screen>,
+    app: Option<String>,
 }
 
 impl App {
@@ -47,6 +48,12 @@ impl App {
             Some(w) if w.flags & MAXIMIZED != 0 => Screen::Maximized,
             _ => Screen::Normal,
         };
+        // Uygulama kimliği önce: çekirdek tam ekranın tarayıcı olup olmadığına buna bakar.
+        let app = active.map(|w| w.app_id.clone()).unwrap_or_default();
+        if self.app.as_ref() != Some(&app) {
+            self.app = Some(app.clone());
+            (self.sink)(Msg::Event(Event::ActiveApp(app)));
+        }
         if self.screen != Some(screen) {
             self.screen = Some(screen);
             (self.sink)(Msg::Event(Event::Screen(screen)));
@@ -89,7 +96,7 @@ pub fn run(sink: Sink, game_apps: Vec<String>) -> Result<(), String> {
     let mut queue = conn.new_event_queue();
     let qh = queue.handle();
     conn.display().get_registry(&qh, ());
-    let mut app = App { sink, game_apps, manager: None, windows: HashMap::new(), screen: None };
+    let mut app = App { sink, game_apps, manager: None, windows: HashMap::new(), screen: None, app: None };
     queue.roundtrip(&mut app).map_err(|e| e.to_string())?;
     if app.manager.is_none() {
         return Err("org_kde_plasma_window_management yok".into());

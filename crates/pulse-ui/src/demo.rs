@@ -14,6 +14,7 @@ fn music(playback: Playback, track: usize) -> Music {
     Music {
         player: "org.mpris.MediaPlayer2.demo".into(),
         identity: "Ro Music".into(),
+        desktop_entry: "org.roasd.RoMusic".into(),
         playback,
         title: t.into(),
         artist: a.into(),

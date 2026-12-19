@@ -30,6 +30,7 @@ struct Player {
     name: String,
     unique: String,
     identity: String,
+    desktop_entry: String,
     props: HashMap<String, OwnedValue>,
     position_us: i64,
     /// Son "Playing" ya da "Paused" olduğu an; etkin oynatıcı seçimi için.
@@ -73,6 +74,7 @@ impl Player {
         Music {
             player: self.name.clone(),
             identity: self.identity.clone(),
+            desktop_entry: self.desktop_entry.clone(),
             playback: self.playback(),
             title,
             artist,
@@ -108,6 +110,7 @@ impl State {
             name: name.to_owned(),
             unique: unique.to_string(),
             identity: String::new(),
+            desktop_entry: String::new(),
             props: HashMap::new(),
             position_us: 0,
             last_active: None,
@@ -119,6 +122,9 @@ impl State {
             }
             if let Ok(v) = props.get(iface("org.mpris.MediaPlayer2"), "Identity").await {
                 p.identity = String::try_from(v).unwrap_or_default();
+            }
+            if let Ok(v) = props.get(iface("org.mpris.MediaPlayer2"), "DesktopEntry").await {
+                p.desktop_entry = String::try_from(v).unwrap_or_default();
             }
         }
         p.position_us = p.props.get("Position").and_then(|v| i64::try_from(v).ok()).unwrap_or(0);

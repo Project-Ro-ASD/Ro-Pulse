@@ -162,6 +162,8 @@ pub struct Pulse {
 
     pub device: Option<Device>,
     pub screen: Screen,
+    /// Etkin pencerenin uygulama kimliği.
+    pub active_app: String,
     pub weather: Option<Weather>,
     pub weather_error: Option<String>,
     pub timer: Option<Timer>,
@@ -192,6 +194,7 @@ impl Pulse {
             clipboard_seen: false,
             device: None,
             screen: Screen::Normal,
+            active_app: String::new(),
             weather: None,
             weather_error: None,
             timer: None,
@@ -266,6 +269,14 @@ impl Pulse {
     /// Ada görünür mü. Görünmüyorsa yüzey eşlenmez, hiç çizim yapılmaz.
     pub fn visible(&self) -> bool {
         let view = self.view();
+        if self.quiet_fullscreen() {
+            // Film, oyun ve diğer tam ekranlar: kendiliğinden hiç gelmez; yalnız izinli olaylarda iner.
+            return match self.config.fullscreen {
+                Fullscreen::Never => false,
+                Fullscreen::Show => true,
+                Fullscreen::Peek => self.open || allowed_in_quiet(view),
+            };
+        }
         match self.screen {
             Screen::Game => return false,
             Screen::Fullscreen => match self.config.fullscreen {
@@ -313,11 +324,26 @@ impl Pulse {
     /// Tam ekranda ada gizliyken üst kenardaki ince yakalama bölgesi gerekir mi (bekletince açılır).
     pub fn hot_zone(&self) -> bool {
         let allowed = match self.screen {
-            Screen::Fullscreen => self.config.fullscreen != Fullscreen::Never,
+            Screen::Fullscreen => !self.quiet_fullscreen() && self.config.fullscreen != Fullscreen::Never,
             Screen::Maximized => true,
             Screen::Normal | Screen::Game => false,
         };
         allowed && !self.visible()
+    }
+
+    /// Tutamaçsız tam ekran: oyun ya da tarayıcı olmayan her tam ekran (film, oynatıcı…) ya da medya
+    /// çalan tarayıcı. Kendiliğinden hiçbir şey gelmez.
+    pub fn quiet_fullscreen(&self) -> bool {
+        match self.screen {
+            Screen::Game => true,
+            Screen::Fullscreen => match browser_key(&self.active_app) {
+                None => true,
+                Some(key) => self.playing() && self.music.as_ref().is_some_and(|m| {
+                    m.player.to_ascii_lowercase().contains(key) || m.desktop_entry.to_ascii_lowercase().contains(key)
+                }),
+            },
+            Screen::Normal | Screen::Maximized => false,
+        }
     }
 
     /// Müzik ve zamanlayıcı birlikteyse zamanlayıcı yan baloncukta durur.
@@ -337,9 +363,11 @@ impl Pulse {
                 }
                 let was_active = self.music_active();
                 let starts = music.playback == Playback::Playing && !was_active;
+                let track_changed = music.playback == Playback::Playing
+                    && self.music.as_ref().is_some_and(|old| old.title != music.title || old.artist != music.artist);
                 self.music = if music.playback == Playback::Stopped { None } else { Some(music) };
                 self.music_at = Some(now);
-                if starts && !self.open {
+                if (starts || track_changed) && !self.open {
                     self.flash(View::Intro, now);
                 }
                 if !self.music_active() {
@@ -449,6 +477,11 @@ impl Pulse {
                 }
                 changed
             }
+            Event::ActiveApp(app) => {
+                let changed = self.active_app != app;
+                self.active_app = app;
+                changed && self.screen == Screen::Fullscreen
+            }
             Event::Covered(c) => self.apply(Event::Screen(if c { Screen::Fullscreen } else { Screen::Normal }), now),
             Event::WeatherLoaded(w) => {
                 self.weather = Some(w);
@@ -483,6 +516,11 @@ impl Pulse {
 
     /// Anlık olayı gösterir. Bildirim gösterilirken pano ve cihaz olayları onu kesmez.
     fn flash(&mut self, view: View, now: Instant) {
+        // Tutamaçsız tam ekranda yalnız ses/parlaklık gibi göstergeler ve müzik iner (bildirim, pano, cihaz
+        // ve zamanlayıcı inmez; bildirim geçmişe yine yazılır).
+        if self.quiet_fullscreen() && self.config.fullscreen == Fullscreen::Peek && !allowed_in_quiet(view) {
+            return;
+        }
         if let Some(t) = &self.transient {
             if t.view == View::Notification && matches!(view, View::Clipboard | View::Device) {
                 return;
@@ -548,8 +586,7 @@ impl Pulse {
     pub fn open(&mut self, page: Option<Page>) -> bool {
         let pages = self.pages();
         let blocked = match self.screen {
-            Screen::Game => true,
-            Screen::Fullscreen => self.config.fullscreen == Fullscreen::Never,
+            Screen::Game | Screen::Fullscreen => self.config.fullscreen == Fullscreen::Never,
             Screen::Normal | Screen::Maximized => false,
         };
         if pages.is_empty() || blocked {
@@ -669,6 +706,24 @@ impl Pulse {
     }
 }
 
+/// Tutamaçsız tam ekranda inebilen anlık görünümler.
+fn allowed_in_quiet(v: View) -> bool {
+    matches!(
+        v,
+        View::Volume | View::VolumeMusic | View::Brightness | View::KeyboardBrightness | View::Microphone | View::KeyboardLayout | View::OsdText | View::Intro
+    )
+}
+
+/// Uygulama kimliği bir tarayıcıysa, MPRIS oynatıcı adında aranacak anahtar.
+fn browser_key(app_id: &str) -> Option<&'static str> {
+    const BROWSERS: &[&str] = &[
+        "firefox", "librewolf", "waterfox", "floorp", "zen", "chromium", "chrome", "brave", "vivaldi", "opera", "edge",
+        "epiphany", "falkon", "konqueror", "qutebrowser",
+    ];
+    let id = app_id.to_ascii_lowercase();
+    BROWSERS.iter().copied().find(|b| id.contains(b))
+}
+
 pub fn format_minutes(d: Duration) -> String {
     let s = d.as_secs();
     if s % 60 == 0 { format!("{} dakikalık", s / 60) } else { format!("{}:{:02}", s / 60, s % 60) }
@@ -688,6 +743,7 @@ mod tests {
         Music {
             player: "org.mpris.MediaPlayer2.test".into(),
             identity: "Test".into(),
+            desktop_entry: "test".into(),
             playback: p,
             title: "Gece Vapuru".into(),
             artist: "Kıyı Orkestrası".into(),
@@ -823,9 +879,52 @@ mod tests {
     }
 
     #[test]
-    fn oyunda_hic_gelmez_tam_ekranda_bekletince_acilir() {
+    fn film_ve_oyun_tam_ekraninda_tutamac_yok_yalniz_gostergeler() {
         let t = Instant::now();
         let mut p = Pulse::new(Config::default());
+        p.apply(Event::ActiveApp("org.kde.haruna".into()), t);
+        p.apply(Event::Screen(Screen::Fullscreen), t);
+        assert!(p.quiet_fullscreen());
+        assert!(!p.visible());
+        assert!(!p.hot_zone(), "oynatıcı tam ekranında tutamaç yok");
+        p.apply(Event::Notified(note(1, Urgency::Normal)), t);
+        assert!(!p.visible(), "bildirim inmez");
+        assert_eq!(p.unread, 1, "ama geçmişe yazılır");
+        p.apply(Event::ClipboardHistory(vec!["a".into()]), t);
+        p.apply(Event::ClipboardHistory(vec!["b".into(), "a".into()]), t);
+        assert!(!p.visible(), "pano inmez");
+        p.apply(Event::Volume(30), t);
+        assert!(p.visible(), "ses iner");
+        p.tick(ms(t, 5000));
+        assert!(!p.visible());
+        p.apply(Event::MusicChanged(music(Playback::Playing)), t);
+        assert!(p.visible(), "müzik başlayınca iner");
+        p.tick(ms(t, 9000));
+        assert!(!p.visible(), "müzik kompakt tam ekranda kendiliğinden kalmaz");
+        let mut next = music(Playback::Playing);
+        next.title = "Poyraz".into();
+        p.apply(Event::MusicChanged(next), ms(t, 9000));
+        assert!(p.visible(), "parça değişince iner");
+
+        // Tarayıcı, medya çalmıyorken tutamaç; çalarken tutamaç yok.
+        let mut p = Pulse::new(Config::default());
+        p.apply(Event::ActiveApp("org.mozilla.firefox".into()), t);
+        p.apply(Event::Screen(Screen::Fullscreen), t);
+        assert!(!p.quiet_fullscreen());
+        assert!(p.hot_zone());
+        let mut video = music(Playback::Playing);
+        video.player = "org.mpris.MediaPlayer2.firefox.instance_1_42".into();
+        p.apply(Event::MusicChanged(video), t);
+        assert!(p.quiet_fullscreen(), "tarayıcıda video tam ekran: tutamaç yok");
+        p.tick(ms(t, 5000));
+        assert!(!p.hot_zone());
+    }
+
+    #[test]
+    fn tarayicida_tutamac_oyunda_yalniz_gostergeler() {
+        let t = Instant::now();
+        let mut p = Pulse::new(Config::default());
+        p.apply(Event::ActiveApp("firefox".into()), t);
         p.apply(Event::Screen(Screen::Fullscreen), t);
         assert!(!p.visible());
         assert!(p.hot_zone());
@@ -837,9 +936,12 @@ mod tests {
         p.close();
         p.apply(Event::Screen(Screen::Game), t);
         assert!(!p.hot_zone());
+        p.apply(Event::Notified(note(9, Urgency::Normal)), t);
+        assert!(!p.visible(), "oyunda bildirim inmez");
         p.apply(Event::Volume(6), t);
-        assert!(!p.visible(), "oyunda olay da gelmez");
-        assert!(!p.open(None));
+        assert!(p.visible(), "oyunda ses göstergesi iner");
+        p.tick(ms(t, 10_000));
+        assert!(!p.visible());
         p.apply(Event::Screen(Screen::Normal), t);
         assert!(p.visible());
     }
