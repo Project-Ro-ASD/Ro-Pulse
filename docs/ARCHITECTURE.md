@@ -119,6 +119,15 @@ Pulse devam ederse:
 - **Ro-Theme istisnası:** adanın kendi görünümü ve hareketi WGT-03, WGT-10 ve 00 §3.7'den ayrılır; yazılı
   istisna gerekir.
 
+### Kontrol Merkezi ile yerleşim (karar 2026-12-19)
+
+Bildirimler, müzik, pano ve ses/parlaklık göstergesi için kullanıcı "yalnız Pulse / yalnız Kontrol Merkezi /
+ikisi" seçer (Sistem Ayarları › Görünüş ve Stil › Pulse). Pulse kapalıysa ya da çalışmıyorsa her şey Kontrol
+Merkezi'nde durur. Kontrol Merkezi (ro-widgets) ve bildirim balonları (Ro-KDE-Plasma-Workspace) seçimi D-Bus'tan
+(`org.ro.Pulse.Placement`) okur; ad sahipsizse Pulse yok sayılır. Plasma'nın göstergesini Pulse `plasmarc` ile
+kapatır, kapanınca geri açar. Ayrıntı: `docs/PLACEMENT.md`. Bu karar §1'deki "Control Center'dan hiçbir şey
+kaldırılmaz" ve "çift gösterim bilerek kabul edilir" maddelerinin yerine geçer.
+
 ## 8. Ölçüm yöntemi
 
 - Bellek: `/proc/<pid>/smaps_rollup` → RSS, PSS ve özel (USS = `Private_Clean + Private_Dirty`). Ana ölçüt

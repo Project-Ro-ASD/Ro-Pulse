@@ -212,6 +212,7 @@ impl Ui {
         let config = Config::load();
         if !config.enabled {
             eprintln!("ro-pulse: Sistem Ayarları'ndan kapatıldı, çıkılıyor");
+            pulse_sources::plasma_osd::release();
             std::process::exit(0);
         }
         let restart = config.modules != self.pulse.config.modules || config.game_apps != self.pulse.config.game_apps;

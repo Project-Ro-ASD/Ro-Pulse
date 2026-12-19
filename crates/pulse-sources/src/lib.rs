@@ -17,6 +17,7 @@ mod control;
 mod mpris;
 mod notifications;
 mod osd;
+pub mod plasma_osd;
 pub mod weather;
 mod windowstate;
 

@@ -4,8 +4,8 @@
         "Description[tr]": "Ekranın üstündeki canlı ada",
         "Icon": "preferences-desktop-notification-bell",
         "License": "GPL-3.0-or-later",
-        "Name": "Ro Pulse",
-        "Name[tr]": "Ro Pulse"
+        "Name": "Pulse",
+        "Name[tr]": "Pulse"
     },
     "X-KDE-Keywords": "island,pulse,music,notifications,volume,brightness,clipboard,weather,timer,bluetooth",
     "X-KDE-Keywords[tr]": "ada,pulse,müzik,bildirim,ses,parlaklık,pano,hava durumu,zamanlayıcı,bluetooth",

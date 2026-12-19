@@ -75,7 +75,38 @@ impl Duration {
     }
 }
 
-/// Modüller. Kapalı modül hiçbir sinyale abone olmaz, sekmesi görünmez.
+choice!(
+    /// Bir özelliğin nerede görüneceği: Pulse'ta, sistemde (Kontrol Merkezi ve Plasma'nın balon/gösterge
+    /// pencereleri) ya da ikisinde. Sözleşme: `docs/PLACEMENT.md`.
+    Place { Pulse = "pulse", System = "system", Both = "both" } default Pulse
+);
+
+impl Place {
+    /// Pulse bu özelliği gösterir mi.
+    pub fn in_pulse(self) -> bool {
+        self != Place::System
+    }
+}
+
+/// Kontrol Merkezi ile paylaşılan özelliklerin yeri (`[Placement]`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Placement {
+    pub notifications: Place,
+    pub music: Place,
+    pub clipboard: Place,
+    /// Ses, mikrofon, parlaklık ve klavye düzeni göstergeleri; Plasma tarafı ekran göstergesidir (OSD).
+    pub osd: Place,
+}
+
+impl Placement {
+    /// D-Bus'taki anahtar adlarıyla (`Placement()`), sabit sırada.
+    pub fn entries(&self) -> [(&'static str, Place); 4] {
+        [("notifications", self.notifications), ("music", self.music), ("clipboard", self.clipboard), ("osd", self.osd)]
+    }
+}
+
+/// Modüller. Kapalı modül hiçbir sinyale abone olmaz, sekmesi görünmez. Müzik, bildirim, pano ve gösterge
+/// modülleri [`Placement`]'tan türetilir (`System` = kapalı).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Modules {
     pub music: bool,
@@ -112,6 +143,7 @@ pub struct Config {
     /// Ses göstergesinde müzik varken parça denetimleri.
     pub volume_music_controls: bool,
     pub modules: Modules,
+    pub placement: Placement,
     /// Oyun sayılacak ek uygulama kimlikleri (tam ekranda ada hiç gelmez). Steam/Proton, Wine ve gamescope
     /// kendiliğinden tanınır.
     pub game_apps: Vec<String>,
@@ -134,6 +166,7 @@ impl Default for Config {
             duration: Duration::default(),
             volume_music_controls: true,
             modules: Modules::default(),
+            placement: Placement::default(),
             game_apps: Vec::new(),
         }
     }
@@ -141,13 +174,21 @@ impl Default for Config {
 
 const GENERAL: &str = "General";
 const MODULES: &str = "Modules";
+const PLACEMENT: &str = "Placement";
 
 impl Config {
     pub fn from_ini(ini: &Ini) -> Self {
         let d = Config::default();
         let g = |k: &str| ini.get(GENERAL, k);
         let m = |k: &str, def: bool| ini.bool(MODULES, k).unwrap_or(def);
-        Config {
+        // Eski `[Modules] X=false` yeni ayarda "yalnız sistemde" demektir.
+        let place = |k: &str| {
+            ini.get(PLACEMENT, k).and_then(Place::from_key).unwrap_or(match ini.bool(MODULES, k) {
+                Some(false) => Place::System,
+                _ => Place::Pulse,
+            })
+        };
+        let mut c = Config {
             enabled: ini.bool(GENERAL, "Enabled").unwrap_or(d.enabled),
             surface: g("Surface").and_then(Surface::from_key).unwrap_or(d.surface),
             accent: g("Accent").and_then(Accent::from_key).unwrap_or(d.accent),
@@ -174,7 +215,23 @@ impl Config {
                 .get(GENERAL, "GameApps")
                 .map(|v| v.split(',').map(|a| a.trim().to_owned()).filter(|a| !a.is_empty()).collect())
                 .unwrap_or_default(),
-        }
+            placement: Placement {
+                notifications: place("Notifications"),
+                music: place("Music"),
+                clipboard: place("Clipboard"),
+                osd: place("Osd"),
+            },
+        };
+        c.sync_modules();
+        c
+    }
+
+    /// Yerleşimi paylaşılan modüllere yansıtır.
+    pub fn sync_modules(&mut self) {
+        self.modules.music = self.placement.music.in_pulse();
+        self.modules.notifications = self.placement.notifications.in_pulse();
+        self.modules.clipboard = self.placement.clipboard.in_pulse();
+        self.modules.osd = self.placement.osd.in_pulse();
     }
 
     pub fn to_ini(&self) -> Ini {
@@ -193,10 +250,10 @@ impl Config {
         ini.set(GENERAL, "Animation", self.animation.key());
         ini.set(GENERAL, "EventDuration", self.duration.key());
         ini.set(GENERAL, "VolumeMusicControls", b(self.volume_music_controls));
-        ini.set(MODULES, "Music", b(self.modules.music));
-        ini.set(MODULES, "Notifications", b(self.modules.notifications));
-        ini.set(MODULES, "Osd", b(self.modules.osd));
-        ini.set(MODULES, "Clipboard", b(self.modules.clipboard));
+        ini.set(PLACEMENT, "Notifications", self.placement.notifications.key());
+        ini.set(PLACEMENT, "Music", self.placement.music.key());
+        ini.set(PLACEMENT, "Clipboard", self.placement.clipboard.key());
+        ini.set(PLACEMENT, "Osd", self.placement.osd.key());
         ini.set(MODULES, "Weather", b(self.modules.weather));
         ini.set(MODULES, "Timer", b(self.modules.timer));
         ini.set(MODULES, "Bluetooth", b(self.modules.bluetooth));
@@ -243,6 +300,7 @@ pub fn user_config_path() -> Option<PathBuf> {
 }
 
 /// Hazır ayarlar (Sistem Ayarları sayfasındakilerle aynı). Varsayılanların üstüne yalnız farkları uygular.
+/// Görünüm ve davranışı değiştirir; Kontrol Merkezi ile yerleşime ([`Placement`]) dokunmaz.
 pub fn preset(name: &str) -> Option<Config> {
     let mut c = Config::default();
     match name {
@@ -253,7 +311,6 @@ pub fn preset(name: &str) -> Option<Config> {
             c.size = Size::Small;
             c.animation = Animation::Smooth;
             c.duration = Duration::Short;
-            c.modules.clipboard = false;
             c.modules.weather = false;
             c.modules.timer = false;
             c.modules.bluetooth = false;
@@ -268,7 +325,6 @@ pub fn preset(name: &str) -> Option<Config> {
             c.idle = Idle::Hide;
             c.fullscreen = Fullscreen::Never;
             c.duration = Duration::Short;
-            c.modules.clipboard = false;
             c.modules.bluetooth = false;
         }
         "panel" => {
@@ -323,5 +379,17 @@ mod tests {
         assert_eq!(c.size, Size::Large);
         assert!(!c.modules.weather);
         assert!(c.modules.music);
+    }
+
+    #[test]
+    fn yerlesim() {
+        let c = Config::from_ini(&Ini::parse("[Placement]\nMusic=system\nOsd=both\n[Modules]\nClipboard=false\nMusic=true\n"));
+        assert_eq!(c.placement.music, Place::System);
+        assert!(!c.modules.music, "yalnız sistemde: Pulse göstermez");
+        assert_eq!(c.placement.osd, Place::Both);
+        assert!(c.modules.osd);
+        assert_eq!(c.placement.clipboard, Place::System, "eski Modules=false");
+        assert_eq!(c.placement.notifications, Place::Pulse);
+        assert_eq!(Config::from_ini(&c.to_ini()), c);
     }
 }

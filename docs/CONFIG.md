@@ -32,16 +32,27 @@ değil, aşağıdaki dizgelerle saklanır. Mantıksal değerler `true` / `false`
 | `EventDuration` | `s`, `m`, `l` | `m` | Anlık olayların ekranda kalma süresi (0,6 / 1 / 1,6 kat) |
 | `VolumeMusicControls` | `true`, `false` | `true` | Müzik çalarken ses göstergesinde parça denetimleri |
 
+## `[Placement]`
+
+Kontrol Merkezi ile paylaşılan özelliklerin yeri. Değerler `pulse` (yalnız Pulse), `system` (yalnız Kontrol
+Merkezi ve Plasma'nın balon/gösterge pencereleri), `both`. Varsayılan `pulse`. `system` olan özellik Pulse'ta
+kapalı modül gibidir. Sözleşme ve Kontrol Merkezi tarafı: `docs/PLACEMENT.md`.
+
+| Anahtar | Özellik |
+|---|---|
+| `Notifications` | Bildirimler (sistem tarafı: bildirim balonları ve Kontrol Merkezi › Bildirimler) |
+| `Music` | Müzik (MPRIS; sistem tarafı: Kontrol Merkezi müzik kartı) |
+| `Clipboard` | Pano geçmişi (sistem tarafı: Kontrol Merkezi › Pano) |
+| `Osd` | Ses, mikrofon, parlaklık ve klavye düzeni göstergeleri (sistem tarafı: Plasma'nın ekran göstergesi) |
+
+Eski `[Modules] Music/Notifications/Osd/Clipboard=false` değerleri `[Placement]` yoksa `system` okunur.
+
 ## `[Modules]`
 
 Kapalı modül hiçbir sinyale abone olmaz, sekmesi görünmez. Hepsinin varsayılanı `true`.
 
 | Anahtar | Modül |
 |---|---|
-| `Music` | Müzik (MPRIS) |
-| `Notifications` | Bildirimler |
-| `Osd` | Ses, mikrofon, parlaklık ve klavye düzeni göstergeleri |
-| `Clipboard` | Pano geçmişi |
 | `Weather` | Hava durumu |
 | `Timer` | Zamanlayıcı |
 | `Bluetooth` | Bluetooth cihazları |
@@ -50,14 +61,15 @@ Kapalı modül hiçbir sinyale abone olmaz, sekmesi görünmez. Hepsinin varsay�
 
 Her hazır ayar önce bütün anahtarları varsayılana döndürür, sonra yalnız tablodaki farkları uygular
 (`preset()` ve `PRESETS`, `config.rs`; ayar sayfasında aynı tablo `kcm/ropulse.cpp` içinde). Ayar sayfası, o anki
-değerler bir hazır ayarla birebir aynıysa o düğmeyi seçili gösterir.
+değerler bir hazır ayarla birebir aynıysa o düğmeyi seçili gösterir. Hazır ayarlar `Enabled` ve `[Placement]`
+anahtarlarına dokunmaz.
 
 | Ad | Sayfadaki adı | Varsayılandan farkı |
 |---|---|---|
 | `default` | Varsayılan | yok |
-| `simple` | Sade | `Idle=hide`, `AlbumArt=off`, `Size=s`, `Animation=smooth`, `EventDuration=s`; `Clipboard`, `Weather`, `Timer`, `Bluetooth` kapalı |
+| `simple` | Sade | `Idle=hide`, `AlbumArt=off`, `Size=s`, `Animation=smooth`, `EventDuration=s`; `Weather`, `Timer`, `Bluetooth` kapalı |
 | `vivid` | Canlı | `AlbumArt=vivid`, `Accent=pink`, `Size=l`, `EventDuration=l` |
-| `focus` | Odak | `Idle=hide`, `Fullscreen=never`, `EventDuration=s`; `Clipboard`, `Bluetooth` kapalı |
+| `focus` | Odak | `Idle=hide`, `Fullscreen=never`, `EventDuration=s`; `Bluetooth` kapalı |
 | `panel` | Panel uyumlu | `Surface=gray`, `Shape=soft`, `Position=left`, `Expand=click` |
 | `glass` | Cam | `Surface=glass`, `Accent=green`, `Shape=soft`, `Animation=smooth` |
 | `ro` | Ro | `Surface=ro`, `Accent=system`, `AlbumArt=off` |

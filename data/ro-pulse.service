@@ -10,6 +10,8 @@ ConditionEnvironment=XDG_CURRENT_DESKTOP=KDE
 [Service]
 Type=simple
 ExecStart=/usr/bin/ro-pulse
+# Çökse de kapansa da Plasma'nın ses/parlaklık göstergesini geri ver (Pulse kapattıysa; docs/PLACEMENT.md).
+ExecStopPost=/usr/bin/ro-pulse --restore-plasma
 Restart=on-failure
 RestartSec=2
 Slice=session.slice

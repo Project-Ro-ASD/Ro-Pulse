@@ -9,22 +9,56 @@
 //!   Toggle() Open() Close()
 //!   OpenPage(s)         music | notifications | weather | clipboard | timer
 //!   SetCovered(b)       etkin pencere ekranı kaplıyor mu (KWin betiği yedek yolu)
+//!   Placement() → a{ss} Kontrol Merkezi ile paylaşılan özelliklerin yeri (docs/PLACEMENT.md)
+//!   sinyal PlacementChanged(a{ss})
 //! ```
 
-use pulse_core::{Event, Page};
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+use pulse_core::{Config, Event, Page, Placement};
 use zbus::interface;
+use zbus::object_server::SignalEmitter;
 
 use crate::{Control, Msg, Sink, log};
 
 struct Service {
     sink: Sink,
+    placement: Mutex<Placement>,
+}
+
+fn placement_map(p: &Placement) -> HashMap<String, String> {
+    p.entries().iter().map(|(k, v)| ((*k).to_owned(), v.key().to_owned())).collect()
 }
 
 #[interface(name = "org.ro.Pulse")]
 impl Service {
-    fn reload(&self) {
+    async fn reload(&self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) {
         (self.sink)(Msg::Control(Control::Reload));
+        let config = Config::load();
+        if !config.enabled {
+            return;
+        }
+        let new = config.placement;
+        let changed = {
+            let mut cur = self.placement.lock().unwrap();
+            let changed = *cur != new;
+            *cur = new;
+            changed
+        };
+        if changed {
+            crate::plasma_osd::apply(new.osd);
+            if let Err(e) = Self::placement_changed(&emitter, placement_map(&new)).await {
+                log("dbus", format!("PlacementChanged yayılamadı: {e}"));
+            }
+        }
     }
+    /// {"notifications", "music", "clipboard", "osd"} → "pulse" | "system" | "both"
+    fn placement(&self) -> HashMap<String, String> {
+        placement_map(&self.placement.lock().unwrap())
+    }
+    #[zbus(signal)]
+    async fn placement_changed(emitter: &SignalEmitter<'_>, placement: HashMap<String, String>) -> zbus::Result<()>;
     fn toggle(&self) {
         (self.sink)(Msg::Control(Control::Toggle));
     }
@@ -53,7 +87,8 @@ impl Service {
 }
 
 pub async fn serve(conn: zbus::Connection, sink: Sink) {
-    if let Err(e) = conn.object_server().at("/org/ro/Pulse", Service { sink }).await {
+    let placement = Mutex::new(Config::load().placement);
+    if let Err(e) = conn.object_server().at("/org/ro/Pulse", Service { sink, placement }).await {
         log("dbus", format!("/org/ro/Pulse yayımlanamadı: {e}"));
         return;
     }

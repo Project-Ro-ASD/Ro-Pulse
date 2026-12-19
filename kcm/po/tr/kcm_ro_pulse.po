@@ -27,11 +27,8 @@ msgid "Simple"
 msgstr "Sade"
 
 msgctxt "@info preset"
-msgid ""
-"Only music, notifications and indicators. Small, no album art, hidden when "
-"idle."
-msgstr ""
-"Yalnız müzik, bildirim ve göstergeler. Küçük, kapak yok, boşken görünmez."
+msgid "Small, no album art, hidden when idle; weather, timer and devices off."
+msgstr "Küçük, kapak yok, boşken görünmez; hava, sayaç ve cihazlar kapalı."
 
 msgctxt "@action:button preset"
 msgid "Vivid"
@@ -46,9 +43,8 @@ msgid "Focus"
 msgstr "Odak"
 
 msgctxt "@info preset"
-msgid ""
-"Never shown over windows that cover the screen; clipboard and devices off."
-msgstr "Ekranı kaplayan pencerede hiç çıkmaz; pano ve cihazlar kapalı."
+msgid "Never shown over windows that cover the screen; devices off."
+msgstr "Ekranı kaplayan pencerede hiç çıkmaz; cihazlar kapalı."
 
 msgctxt "@action:button preset"
 msgid "Panel style"
@@ -374,8 +370,8 @@ msgstr ""
 "hava durumu hizmetinden gelir."
 
 msgctxt "@option:check"
-msgid "Use Ro Pulse"
-msgstr "Ro Pulse'u kullan"
+msgid "Use Pulse"
+msgstr "Pulse'u kullan"
 
 msgctxt "@info"
 msgid "The live island at the top of the screen."
@@ -383,7 +379,52 @@ msgstr "Ekranın üstündeki canlı ada."
 
 msgctxt "@info"
 msgid ""
-"Ro Pulse is off: the island does not run and does not start with the "
-"session."
+"Pulse is off: the island does not run, and notifications, music, clipboard "
+"and indicators stay in Control Center."
 msgstr ""
-"Ro Pulse kapalı: ada çalışmaz ve oturumla birlikte başlamaz."
+"Pulse kapalı: ada çalışmaz; bildirimler, müzik, pano ve göstergeler Kontrol "
+"Merkezi'nde kalır."
+
+msgctxt "@title:section"
+msgid "Pulse and Control Center"
+msgstr "Pulse ve Kontrol Merkezi"
+
+msgctxt "@info"
+msgid "Choose where each one appears. When Pulse is off, everything stays in Control Center."
+msgstr "Her birinin nerede görüneceğini seçin. Pulse kapalıyken hepsi Kontrol Merkezi'nde kalır."
+
+msgctxt "@label:listbox"
+msgid "Notifications:"
+msgstr "Bildirimler:"
+
+msgctxt "@label:listbox"
+msgid "Music:"
+msgstr "Müzik:"
+
+msgctxt "@label:listbox"
+msgid "Clipboard history:"
+msgstr "Pano geçmişi:"
+
+msgctxt "@label:listbox"
+msgid "Volume and brightness:"
+msgstr "Ses ve parlaklık:"
+
+msgctxt "@item:inlistbox where it appears"
+msgid "Pulse only"
+msgstr "Yalnız Pulse"
+
+msgctxt "@item:inlistbox where it appears"
+msgid "Control Center only"
+msgstr "Yalnız Kontrol Merkezi"
+
+msgctxt "@item:inlistbox where it appears"
+msgid "Both"
+msgstr "İkisi de"
+
+msgctxt "@item:inlistbox notifications"
+msgid "Control Center and pop-ups only"
+msgstr "Yalnız Kontrol Merkezi ve balonlar"
+
+msgctxt "@item:inlistbox volume indicator"
+msgid "Plasma's indicator only"
+msgstr "Yalnız Plasma göstergesi"

@@ -22,11 +22,11 @@ KCM.SimpleKCM {
         { name: "default", text: i18nc("@action:button preset", "Default"),
           description: i18nc("@info preset", "Black pill at the top center, blurred album art, all modules on.") },
         { name: "simple", text: i18nc("@action:button preset", "Simple"),
-          description: i18nc("@info preset", "Only music, notifications and indicators. Small, no album art, hidden when idle.") },
+          description: i18nc("@info preset", "Small, no album art, hidden when idle; weather, timer and devices off.") },
         { name: "vivid", text: i18nc("@action:button preset", "Vivid"),
           description: i18nc("@info preset", "Large island, vivid album art, pink accent, events stay longer.") },
         { name: "focus", text: i18nc("@action:button preset", "Focus"),
-          description: i18nc("@info preset", "Never shown over windows that cover the screen; clipboard and devices off.") },
+          description: i18nc("@info preset", "Never shown over windows that cover the screen; devices off.") },
         { name: "panel", text: i18nc("@action:button preset", "Panel style"),
           description: i18nc("@info preset", "Dark gray, soft corners, top left; opens on click.") },
         { name: "glass", text: i18nc("@action:button preset", "Glass"),
@@ -51,7 +51,7 @@ KCM.SimpleKCM {
         QQC2.Switch {
             Layout.leftMargin: Kirigami.Units.gridUnit
             Layout.topMargin: Kirigami.Units.largeSpacing
-            text: i18nc("@option:check", "Use Ro Pulse")
+            text: i18nc("@option:check", "Use Pulse")
             checked: kcm.settings.enabled
             onToggled: kcm.settings.enabled = checked
         }
@@ -65,7 +65,7 @@ KCM.SimpleKCM {
             opacity: 0.7
             text: kcm.settings.enabled
                   ? i18nc("@info", "The live island at the top of the screen.")
-                  : i18nc("@info", "Ro Pulse is off: the island does not run and does not start with the session.")
+                  : i18nc("@info", "Pulse is off: the island does not run, and notifications, music, clipboard and indicators stay in Control Center.")
         }
 
         Kirigami.Separator {
@@ -283,6 +283,70 @@ KCM.SimpleKCM {
             onToggled: kcm.settings.volumeMusicControls = checked
         }
 
+        // ---- Pulse and Control Center ------------------------------------
+        // docs/PLACEMENT.md: "system" = Control Center and Plasma's own popups.
+
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
+            Kirigami.FormData.label: i18nc("@title:section", "Pulse and Control Center")
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            text: i18nc("@info", "Choose where each one appears. When Pulse is off, everything stays in Control Center.")
+        }
+
+        ChoiceCombo {
+            Kirigami.FormData.label: i18nc("@label:listbox", "Notifications:")
+            settingName: "PlaceNotifications"
+            current: kcm.settings.placeNotifications
+            choices: [
+                { value: "pulse", text: i18nc("@item:inlistbox where it appears", "Pulse only") },
+                { value: "system", text: i18nc("@item:inlistbox notifications", "Control Center and pop-ups only") },
+                { value: "both", text: i18nc("@item:inlistbox where it appears", "Both") }
+            ]
+            onPicked: value => kcm.settings.placeNotifications = value
+        }
+
+        ChoiceCombo {
+            Kirigami.FormData.label: i18nc("@label:listbox", "Music:")
+            settingName: "PlaceMusic"
+            current: kcm.settings.placeMusic
+            choices: [
+                { value: "pulse", text: i18nc("@item:inlistbox where it appears", "Pulse only") },
+                { value: "system", text: i18nc("@item:inlistbox where it appears", "Control Center only") },
+                { value: "both", text: i18nc("@item:inlistbox where it appears", "Both") }
+            ]
+            onPicked: value => kcm.settings.placeMusic = value
+        }
+
+        ChoiceCombo {
+            Kirigami.FormData.label: i18nc("@label:listbox", "Clipboard history:")
+            settingName: "PlaceClipboard"
+            current: kcm.settings.placeClipboard
+            choices: [
+                { value: "pulse", text: i18nc("@item:inlistbox where it appears", "Pulse only") },
+                { value: "system", text: i18nc("@item:inlistbox where it appears", "Control Center only") },
+                { value: "both", text: i18nc("@item:inlistbox where it appears", "Both") }
+            ]
+            onPicked: value => kcm.settings.placeClipboard = value
+        }
+
+        ChoiceCombo {
+            Kirigami.FormData.label: i18nc("@label:listbox", "Volume and brightness:")
+            settingName: "PlaceOsd"
+            current: kcm.settings.placeOsd
+            choices: [
+                { value: "pulse", text: i18nc("@item:inlistbox where it appears", "Pulse only") },
+                { value: "system", text: i18nc("@item:inlistbox volume indicator", "Plasma's indicator only") },
+                { value: "both", text: i18nc("@item:inlistbox where it appears", "Both") }
+            ]
+            onPicked: value => kcm.settings.placeOsd = value
+        }
+
         // ---- Modules ------------------------------------------------------
 
         Kirigami.Separator {
@@ -292,34 +356,6 @@ KCM.SimpleKCM {
 
         SettingCheckBox {
             Kirigami.FormData.label: i18nc("@label", "Show on the island:")
-            text: i18nc("@option:check module", "Music")
-            settingName: "ModuleMusic"
-            checked: kcm.settings.moduleMusic
-            onToggled: kcm.settings.moduleMusic = checked
-        }
-
-        SettingCheckBox {
-            text: i18nc("@option:check module", "Notifications")
-            settingName: "ModuleNotifications"
-            checked: kcm.settings.moduleNotifications
-            onToggled: kcm.settings.moduleNotifications = checked
-        }
-
-        SettingCheckBox {
-            text: i18nc("@option:check module", "Volume, brightness and system indicators")
-            settingName: "ModuleOsd"
-            checked: kcm.settings.moduleOsd
-            onToggled: kcm.settings.moduleOsd = checked
-        }
-
-        SettingCheckBox {
-            text: i18nc("@option:check module", "Clipboard history")
-            settingName: "ModuleClipboard"
-            checked: kcm.settings.moduleClipboard
-            onToggled: kcm.settings.moduleClipboard = checked
-        }
-
-        SettingCheckBox {
             text: i18nc("@option:check module", "Weather")
             settingName: "ModuleWeather"
             checked: kcm.settings.moduleWeather

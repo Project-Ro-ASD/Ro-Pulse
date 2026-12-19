@@ -13,7 +13,7 @@
 
   <group name="General">
     <entry name="Enabled" type="Bool">
-      <label>Run Ro Pulse (when off, it stops and does not start with the session)</label>
+      <label>Run Pulse (when off, it stops and does not start with the session)</label>
       <default>true</default>
     </entry>
     <entry name="Surface" type="String">
@@ -67,22 +67,6 @@
   </group>
 
   <group name="Modules">
-    <entry name="ModuleMusic" key="Music" type="Bool">
-      <label>Music (MPRIS)</label>
-      <default>true</default>
-    </entry>
-    <entry name="ModuleNotifications" key="Notifications" type="Bool">
-      <label>Notifications</label>
-      <default>true</default>
-    </entry>
-    <entry name="ModuleOsd" key="Osd" type="Bool">
-      <label>Volume, microphone, brightness and keyboard layout indicators</label>
-      <default>true</default>
-    </entry>
-    <entry name="ModuleClipboard" key="Clipboard" type="Bool">
-      <label>Clipboard history</label>
-      <default>true</default>
-    </entry>
     <entry name="ModuleWeather" key="Weather" type="Bool">
       <label>Weather</label>
       <default>true</default>
@@ -94,6 +78,25 @@
     <entry name="ModuleBluetooth" key="Bluetooth" type="Bool">
       <label>Bluetooth devices</label>
       <default>true</default>
+    </entry>
+  </group>
+  <!-- Kontrol Merkezi ile paylaşılan özelliklerin yeri: pulse | system | both (docs/PLACEMENT.md) -->
+  <group name="Placement">
+    <entry name="PlaceNotifications" key="Notifications" type="String">
+      <label>Where notifications appear: pulse, system, both</label>
+      <default>pulse</default>
+    </entry>
+    <entry name="PlaceMusic" key="Music" type="String">
+      <label>Where music controls appear: pulse, system, both</label>
+      <default>pulse</default>
+    </entry>
+    <entry name="PlaceClipboard" key="Clipboard" type="String">
+      <label>Where clipboard history appears: pulse, system, both</label>
+      <default>pulse</default>
+    </entry>
+    <entry name="PlaceOsd" key="Osd" type="String">
+      <label>Where volume and brightness indicators appear: pulse, system, both</label>
+      <default>pulse</default>
     </entry>
   </group>
 </kcfg>

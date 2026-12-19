@@ -54,7 +54,6 @@ QVariantMap presetValues(const QString &name)
             {u"Size"_s, u"s"_s},
             {u"Animation"_s, u"smooth"_s},
             {u"EventDuration"_s, u"s"_s},
-            {u"ModuleClipboard"_s, false},
             {u"ModuleWeather"_s, false},
             {u"ModuleTimer"_s, false},
             {u"ModuleBluetooth"_s, false},
@@ -73,7 +72,6 @@ QVariantMap presetValues(const QString &name)
             {u"Idle"_s, u"hide"_s},
             {u"Fullscreen"_s, u"never"_s},
             {u"EventDuration"_s, u"s"_s},
-            {u"ModuleClipboard"_s, false},
             {u"ModuleBluetooth"_s, false},
         };
     }
@@ -110,6 +108,12 @@ QVariantMap presetValues(const QString &name)
         };
     }
     return {};
+}
+
+// Hazır ayarlar görünüm ve davranıştır: Pulse'u açıp kapatmaz, Kontrol Merkezi ile yerleşime dokunmaz.
+bool presetItem(const QString &name)
+{
+    return name != u"Enabled"_s && !name.startsWith(u"Place"_s);
 }
 
 // kconfig_compiler names the property after the entry with a lowercase first letter.
@@ -164,8 +168,7 @@ void RoPulse::updateCurrentPreset()
     for (const QString &name : PresetNames) {
         const QVariantMap values = presetValues(name);
         const bool equal = std::all_of(items.cbegin(), items.cend(), [&values](const KConfigSkeletonItem *item) {
-            // Açma/kapatma hazır ayarın parçası değil.
-            if (item->name() == u"Enabled"_s) {
+            if (!presetItem(item->name())) {
                 return true;
             }
             return item->isEqual(values.value(item->name(), item->getDefault()));
@@ -190,8 +193,8 @@ void RoPulse::applyPreset(const QString &name)
     // Through the generated setters, so QML bindings and the "changed" state follow.
     const auto items = settings()->items();
     for (const KConfigSkeletonItem *item : items) {
-        if (item->name() == u"Enabled"_s) {
-            continue; // Hazır ayar Pulse'u açıp kapatmaz.
+        if (!presetItem(item->name())) {
+            continue;
         }
         settings()->setProperty(propertyName(item->name()).constData(), values.value(item->name(), item->getDefault()));
     }

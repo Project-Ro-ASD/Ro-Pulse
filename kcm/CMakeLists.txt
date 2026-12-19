@@ -7,7 +7,7 @@ project(kcm-ro-pulse VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Ro Pulse settings page under System Settings > Appearance & Style. Only public
+# Pulse settings page under System Settings > Appearance & Style. Only public
 # KDE extension points: a KCM plugin and its metadata. KDEInstallDirs asks qtpaths
 # for Qt's plugin directory, so Qt is looked up after it (an earlier
 # find_package(Qt6) makes ECM warn about GNUInstallDirs).

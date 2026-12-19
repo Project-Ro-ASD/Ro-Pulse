@@ -65,11 +65,20 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let demo = args.iter().any(|a| a == "--demo");
     let cpu = args.iter().any(|a| a == "--cpu");
+    if args.iter().any(|a| a == "--restore-plasma") {
+        // ro-pulse.service ExecStopPost: Pulse kapandı ya da çöktü, Plasma'nın göstergesini geri ver.
+        pulse_sources::plasma_osd::release();
+        return;
+    }
     let config = Config::load();
     if !config.enabled {
         // Sistem Ayarları'ndan kapatıldı: hiç başlamadan çık (systemd yeniden başlatmaz, çıkış başarılı).
         eprintln!("ro-pulse: Sistem Ayarları'ndan kapatılmış (ro-pulserc Enabled=false), çıkılıyor");
+        pulse_sources::plasma_osd::release();
         return;
+    }
+    if !demo {
+        pulse_sources::plasma_osd::apply(config.placement.osd);
     }
 
     let mut app = App::new(AppSpec::new("Ro Pulse", (1.0, 1.0), || (), |_: &(), _| el())).windowless();

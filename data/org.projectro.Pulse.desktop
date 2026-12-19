@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Ro Pulse
-Name[tr]=Ro Pulse
+Name=Pulse
+Name[tr]=Pulse
 Comment=Live island at the top of the screen
 Comment[tr]=Ekranın üstündeki canlı ada
 Exec=/usr/bin/ro-pulse
