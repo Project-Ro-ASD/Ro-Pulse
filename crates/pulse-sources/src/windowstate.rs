@@ -22,6 +22,8 @@ const ACTIVE: u32 = 1 << 0;
 const MINIMIZED: u32 = 1 << 1;
 const MAXIMIZED: u32 = 1 << 2;
 const FULLSCREEN: u32 = 1 << 3;
+/// Görev çubuğunda görünmeyen yüzeyler: Plasma'nın masaüstü, paneller, açılır pencereler.
+const SKIP_TASKBAR: u32 = 0x1000;
 
 #[derive(Default)]
 struct Window {
@@ -37,11 +39,17 @@ struct App {
     windows: HashMap<u32, Window>,
     screen: Option<Screen>,
     app: Option<String>,
+    /// "Masaüstünü göster" kipi: pencereler gizli, ada normal davranır.
+    showing_desktop: bool,
 }
 
 impl App {
     fn update(&mut self) {
-        let active = self.windows.values().find(|w| w.flags & ACTIVE != 0 && w.flags & MINIMIZED == 0);
+        let active = if self.showing_desktop {
+            None
+        } else {
+            self.windows.values().find(|w| w.flags & ACTIVE != 0 && w.flags & MINIMIZED == 0 && w.flags & SKIP_TASKBAR == 0)
+        };
         let screen = match active {
             Some(w) if w.flags & FULLSCREEN != 0 && is_game(&w.app_id, w.pid, &self.game_apps) => Screen::Game,
             Some(w) if w.flags & FULLSCREEN != 0 => Screen::Fullscreen,
@@ -96,7 +104,7 @@ pub fn run(sink: Sink, game_apps: Vec<String>) -> Result<(), String> {
     let mut queue = conn.new_event_queue();
     let qh = queue.handle();
     conn.display().get_registry(&qh, ());
-    let mut app = App { sink, game_apps, manager: None, windows: HashMap::new(), screen: None, app: None };
+    let mut app = App { sink, game_apps, manager: None, windows: HashMap::new(), screen: None, app: None, showing_desktop: false };
     queue.roundtrip(&mut app).map_err(|e| e.to_string())?;
     if app.manager.is_none() {
         return Err("org_kde_plasma_window_management yok".into());
@@ -119,7 +127,7 @@ impl Dispatch<wl_registry::WlRegistry, ()> for App {
 
 impl Dispatch<org_kde_plasma_window_management::OrgKdePlasmaWindowManagement, ()> for App {
     fn event(
-        _: &mut Self,
+        app: &mut Self,
         manager: &org_kde_plasma_window_management::OrgKdePlasmaWindowManagement,
         event: org_kde_plasma_window_management::Event,
         _: &(),
@@ -128,6 +136,10 @@ impl Dispatch<org_kde_plasma_window_management::OrgKdePlasmaWindowManagement, ()
     ) {
         use org_kde_plasma_window_management::Event as E;
         match event {
+            E::ShowDesktopChanged { state } => {
+                app.showing_desktop = state != 0;
+                app.update();
+            }
             E::WindowWithUuid { id, uuid } => {
                 manager.get_window_by_uuid(uuid, qh, id);
             }
