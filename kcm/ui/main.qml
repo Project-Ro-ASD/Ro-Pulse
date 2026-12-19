@@ -475,6 +475,8 @@ KCM.SimpleKCM {
 
         textRole: "text"
         valueRole: "value"
+        // En uzun seçenek sığsın ("Yalnız Kontrol Merkezi ve balonlar" gibi).
+        implicitContentWidthPolicy: QQC2.ComboBox.WidestText
         model: choices
         currentIndex: Math.max(0, choices.findIndex(choice => choice.value === current))
         onActivated: combo.picked(combo.currentValue)
