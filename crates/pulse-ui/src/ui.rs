@@ -224,8 +224,12 @@ impl Ui {
             }
         }
         if restart {
-            // Modül kümesi değişti: kaynaklar yalnız açık modüller için başlatıldığından yeniden başla.
-            crate::restart();
+            // Modül kümesi değişti: kaynaklar yalnız açık modüller için başlatıldığından yeniden başla. Biraz
+            // bekle: D-Bus'taki Reload çağrısı yanıtını ve PlacementChanged sinyalini göndermiş olsun.
+            std::thread::spawn(|| {
+                std::thread::sleep(std::time::Duration::from_millis(300));
+                crate::restart();
+            });
         }
     }
 
