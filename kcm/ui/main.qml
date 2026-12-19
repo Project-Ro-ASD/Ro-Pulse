@@ -241,6 +241,37 @@ KCM.SimpleKCM {
             onPicked: value => kcm.settings.fullscreen = value
         }
 
+        // Ada gizlenince ekranı kaplayan pencerenin üstünde kalan çizgi; süre dolunca o da kalkar.
+        RowLayout {
+            Kirigami.FormData.label: i18nc("@label:spinbox", "Hide the top line after:")
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.SpinBox {
+                id: handleTimeout
+                from: 1
+                to: 60
+                value: kcm.settings.handleTimeout
+                onValueModified: kcm.settings.handleTimeout = value
+                textFromValue: (value, locale) => i18ncp("@item:valuesuffix spinbox", "%1 second", "%1 seconds", value)
+                valueFromText: (text, locale) => parseInt(text) || 10
+                Accessible.name: i18nc("@label:spinbox", "Hide the top line after:")
+
+                KCM.SettingStateBinding {
+                    configObject: kcm.settings
+                    settingName: "HandleTimeout"
+                }
+            }
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            font: Kirigami.Theme.smallFont
+            text: i18nc("@info", "Over a maximized or full-screen window the island shrinks to a thin line, then the line disappears too. The next event brings the island back.")
+        }
+
         ChoiceCombo {
             Kirigami.FormData.label: i18nc("@label:listbox", "Open:")
             settingName: "Expand"

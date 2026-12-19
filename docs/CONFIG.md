@@ -20,14 +20,15 @@ değil, aşağıdaki dizgelerle saklanır. Mantıksal değerler `true` / `false`
 | `Enabled` | `true`, `false` | `true` | Ro Pulse'u kullan. `false` iken Pulse açılışta ve ayar yeniden okununca hemen çıkar; sayfa açınca `systemctl --user start ro-pulse` ile başlatır |
 | `GameApps` | virgülle ayrılmış uygulama kimlikleri | boş | Tam ekranda oyun sayılacak ek uygulamalar (ada hiç gelmez). Steam/Proton, Wine, gamescope, Lutris, Heroic kendiliğinden tanınır |
 | `Surface` | `black`, `gray`, `glass`, `accent`, `ro` | `black` | Ada rengi: siyah, koyu gri, yarı saydam, vurgu tonu, Ro teması (Complementary) |
-| `Accent` | `blue`, `green`, `orange`, `purple`, `pink`, `system` | `blue` | Vurgu rengi; `system` sistemin vurgu rengini (kdeglobals) izler |
+| `Accent` | `blue`, `green`, `orange`, `purple`, `pink`, `system` | `system` | Vurgu rengi; `system` sistemin vurgu rengini (kdeglobals `[General] AccentColor`, yoksa renk şemasının seçim rengi) izler, değişince ada da hemen değişir |
 | `AlbumArt` | `off`, `blur`, `vivid` | `blur` | Müzik çalarken albüm kapağının adanın arkasına yayılması |
 | `Shape` | `pill`, `soft` | `pill` | Köşeler: hap ya da yumuşak |
 | `Size` | `s`, `m`, `l` | `m` | Boyut (0,875 / 1 / 1,125 kat) |
 | `Position` | `left`, `center`, `right` | `center` | Ekrandaki konum: sol üst, üst orta, sağ üst |
 | `Idle` | `show`, `hide` | `show` | Gösterilecek bir şey yokken ada |
 | `Fullscreen` | `show`, `peek`, `never` | `peek` | Etkin pencere ekranı kaplarken: hep göster, olayda kısa göster, hiç gösterme |
-| `Expand` | `hover`, `click` | `hover` | Açılma: üstüne gelince ya da tıklayınca |
+| `HandleTimeout` | 1–60 (sn) | `10` | Büyütülmüş ya da tam ekran pencerede ada gizlenince üstte kalan ince çizginin süresi. Süre dolunca çizgi de tamamen kalkar; yeni bir olay (bildirim, ses, parlaklık…) adayı geri getirir, süre baştan başlar. İmleç çizginin üstündeyken süre işlemez |
+| `Expand` | `hover`, `click` | `hover` | Açılma: üstüne gelince ya da tıklayınca. Açık adanın çevresinde 50 px'lik görünmez bir pay vardır: içindeki imleç ve tıklamalar adayı kapatmaz. Payın dışına tıklamak adayı kapatır; `hover` iken imleç payın dışına çıkınca ada 1,5 sn sonra küçülür, imleç bu sürede dönerse küçülmez |
 | `Animation` | `spring`, `smooth`, `off` | `spring` | Animasyon: yaylı, yumuşak, kapalı |
 | `EventDuration` | `s`, `m`, `l` | `m` | Anlık olayların ekranda kalma süresi (0,6 / 1 / 1,6 kat) |
 | `VolumeMusicControls` | `true`, `false` | `true` | Müzik çalarken ses göstergesinde parça denetimleri |
@@ -72,7 +73,7 @@ anahtarlarına dokunmaz.
 | `focus` | Odak | `Idle=hide`, `Fullscreen=never`, `EventDuration=s`; `Bluetooth` kapalı |
 | `panel` | Panel uyumlu | `Surface=gray`, `Shape=soft`, `Position=left`, `Expand=click` |
 | `glass` | Cam | `Surface=glass`, `Accent=green`, `Shape=soft`, `Animation=smooth` |
-| `ro` | Ro | `Surface=ro`, `Accent=system`, `AlbumArt=off` |
+| `ro` | Ro | `Surface=ro`, `AlbumArt=off` |
 | `lowpower` | Düşük güç | `Animation=off`, `AlbumArt=off`, `Idle=hide`, `EventDuration=s`; `Weather` kapalı |
 
 Hazır ayar adı dosyaya yazılmaz; yalnız sonuçtaki anahtarlar yazılır.

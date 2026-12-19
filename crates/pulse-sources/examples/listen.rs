@@ -16,6 +16,7 @@ fn main() {
         Arc::new(|m: Msg| match m {
             Msg::Event(e) => println!("olay: {e:?}"),
             Msg::Control(c) => println!("denetim: {c:?}"),
+            Msg::Theme => println!("tema değişti"),
         }),
     );
     std::thread::sleep(Duration::from_millis(500));

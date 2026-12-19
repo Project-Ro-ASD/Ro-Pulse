@@ -18,9 +18,9 @@ use rune::{Align, App, AppSpec, OverlayHandle, OverlayInput, OverlayOptions, Ove
 
 use crate::ui::Ui;
 
-/// Overlay yüzeyinin boyutu: en büyük durum (açık ada + baloncuk + gölge payı). Saydam kalan yer
-/// tıklamayı alttaki pencereye geçirir; yalnız ada tıklama alır.
-const SURFACE: (f32, f32) = (440.0, 420.0);
+/// Overlay yüzeyinin boyutu: en büyük durum (açık ada + görünmez payı, baloncuk, gölge). Saydam kalan yer
+/// tıklamayı alttaki pencereye geçirir; yalnız ada (açıkken görünmez payıyla) tıklama alır.
+const SURFACE: (f32, f32) = (style::XW + 2.0 * ui::MARGIN + 4.0, 420.0);
 
 /// Katman yüzeylerinin ad alanı (KWin'de pencere türü), bkz. `main`.
 const LAYER_NAMESPACE: &str = "dock";
@@ -28,18 +28,6 @@ const LAYER_NAMESPACE: &str = "dock";
 pub fn surface_size(c: &Config) -> (f32, f32) {
     let k = c.size.scale();
     (SURFACE.0 * k, SURFACE.1 * k)
-}
-
-/// Açık adanın kapladığı dikdörtgen (overlay koordinatlarında), dışarı tıklama yakalayıcısındaki delik.
-pub fn island_hole(c: &Config) -> [f32; 4] {
-    let (w, h) = surface_size(c);
-    let iw = style::XW * c.size.scale();
-    let x = match c.position {
-        Position::Center => (w - iw) / 2.0,
-        Position::Left => 0.0,
-        Position::Right => w - iw,
-    };
-    [x, 0.0, iw, h]
 }
 
 pub fn place(me: &OverlayHandle<Ui>, c: &Config) {
@@ -96,7 +84,9 @@ fn main() {
         .inset(inset)
         .options(OverlayOptions { input: OverlayInput::Regions, ..OverlayOptions::default() })
         .setup(|s: &mut Ui, waker| s.setup(waker))
-        .outside("ro-pulse-outside", |s: &mut Ui, _, _| s.close());
+        .outside("ro-pulse-outside", |s: &mut Ui, _, _| s.close())
+        // Delik (açık ada + görünmez pay) overlay'in kendi koordinatlarında verilir.
+        .outside_hole_frame(rune::OutsideHoleFrame::Overlay);
     if cpu {
         spec = spec.renderer(rune::RendererKind::Cpu);
     }

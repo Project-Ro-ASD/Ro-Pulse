@@ -6,7 +6,7 @@
 %global debug_package %{nil}
 
 Name:           ro-pulse
-Version:        %{?ro_version}%{!?ro_version:0.1.2}
+Version:        %{?ro_version}%{!?ro_version:0.1.3}
 Release:        1%{?dist}
 Summary:        Live island at the top of the screen for Ro-ASD
 # Pulse GPL-3.0-or-later; gömülü Rust kitaplıkları çoğunlukla MIT ya da Apache-2.0 (bkz. vendor/*/LICENSE*).
@@ -119,6 +119,14 @@ install -Dm0644 kwin/ro-pulse-covered/contents/code/main.js %{buildroot}%{_datad
 %{_datadir}/kwin/scripts/ro-pulse-covered/
 
 %changelog
+* Sat Dec 19 2026 minitheguitarist - 0.1.3-1
+- Vurgu rengi varsayılan olarak sistemin vurgusu; vurgu değişince ada da hemen değişir.
+- Ekranı kaplayan pencerede ada gizlenince kalan çizgi ayarlanabilir süre (öntanımlı 10 sn)
+  sonra tamamen kalkar; yeni olayda ada geri gelir.
+- Açık adanın çevresinde görünmez pay: içindeki imleç ve tıklama kapatmaz, dışına tıklamak
+  kapatır; imleç çıkınca küçülme 1,5 sn sonra.
+- Tarayıcıdaki videolarda (YouTube) ileri/geri çalışır.
+
 * Sat Dec 19 2026 minitheguitarist - 0.1.2-1
 - Kilit ekranı için durum D-Bus'ta (org.ro.Pulse özellikleri, Snapshot, StateChanged) ve
   PlayPause, Next, Previous, TimerToggle, DismissPopup yöntemleri.

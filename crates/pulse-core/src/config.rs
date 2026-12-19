@@ -31,7 +31,7 @@ choice!(
 );
 choice!(
     /// Vurgu rengi. `System`, sistemin vurgu rengini (kdeglobals) izler.
-    Accent { Blue = "blue", Green = "green", Orange = "orange", Purple = "purple", Pink = "pink", System = "system" } default Blue
+    Accent { Blue = "blue", Green = "green", Orange = "orange", Purple = "purple", Pink = "pink", System = "system" } default System
 );
 choice!(
     /// Müzik çalarken albüm kapağının adanın arkasına yayılması.
@@ -142,6 +142,9 @@ pub struct Config {
     pub duration: Duration,
     /// Ses göstergesinde müzik varken parça denetimleri.
     pub volume_music_controls: bool,
+    /// Ekranı kaplayan pencerede ada gizlenince üstteki tutamaç çizgisinin kalma süresi (sn). Süre dolunca
+    /// çizgi de tamamen kalkar; yeni bir olay adayı yeniden getirir ve süre baştan başlar.
+    pub handle_secs: u32,
     pub modules: Modules,
     pub placement: Placement,
     /// Oyun sayılacak ek uygulama kimlikleri (tam ekranda ada hiç gelmez). Steam/Proton, Wine ve gamescope
@@ -165,12 +168,17 @@ impl Default for Config {
             animation: Animation::default(),
             duration: Duration::default(),
             volume_music_controls: true,
+            handle_secs: HANDLE_SECS,
             modules: Modules::default(),
             placement: Placement::default(),
             game_apps: Vec::new(),
         }
     }
 }
+
+/// Tutamaç çizgisinin öntanımlı ve en uzun kalma süresi (sn).
+pub const HANDLE_SECS: u32 = 10;
+pub const HANDLE_SECS_MAX: u32 = 60;
 
 const GENERAL: &str = "General";
 const MODULES: &str = "Modules";
@@ -202,6 +210,7 @@ impl Config {
             animation: g("Animation").and_then(Animation::from_key).unwrap_or(d.animation),
             duration: g("EventDuration").and_then(Duration::from_key).unwrap_or(d.duration),
             volume_music_controls: ini.bool(GENERAL, "VolumeMusicControls").unwrap_or(d.volume_music_controls),
+            handle_secs: g("HandleTimeout").and_then(|v| v.trim().parse::<u32>().ok()).map_or(d.handle_secs, |v| v.min(HANDLE_SECS_MAX)),
             modules: Modules {
                 music: m("Music", d.modules.music),
                 notifications: m("Notifications", d.modules.notifications),
@@ -250,6 +259,7 @@ impl Config {
         ini.set(GENERAL, "Animation", self.animation.key());
         ini.set(GENERAL, "EventDuration", self.duration.key());
         ini.set(GENERAL, "VolumeMusicControls", b(self.volume_music_controls));
+        ini.set(GENERAL, "HandleTimeout", self.handle_secs.to_string());
         ini.set(PLACEMENT, "Notifications", self.placement.notifications.key());
         ini.set(PLACEMENT, "Music", self.placement.music.key());
         ini.set(PLACEMENT, "Clipboard", self.placement.clipboard.key());
@@ -341,7 +351,6 @@ pub fn preset(name: &str) -> Option<Config> {
         }
         "ro" => {
             c.surface = Surface::Ro;
-            c.accent = Accent::System;
             c.art = Art::Off;
         }
         "lowpower" => {
@@ -379,6 +388,16 @@ mod tests {
         assert_eq!(c.size, Size::Large);
         assert!(!c.modules.weather);
         assert!(c.modules.music);
+    }
+
+    #[test]
+    fn tutamac_suresi() {
+        assert_eq!(Config::default().handle_secs, 10);
+        assert_eq!(Config::default().accent, Accent::System);
+        let c = Config::from_ini(&Ini::parse("[General]\nHandleTimeout=25\n"));
+        assert_eq!(c.handle_secs, 25);
+        assert_eq!(Config::from_ini(&Ini::parse("[General]\nHandleTimeout=900\n")).handle_secs, 60);
+        assert_eq!(Config::from_ini(&Ini::parse("[General]\nHandleTimeout=abc\n")).handle_secs, 10);
     }
 
     #[test]

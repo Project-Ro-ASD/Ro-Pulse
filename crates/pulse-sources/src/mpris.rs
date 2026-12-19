@@ -299,24 +299,61 @@ async fn run_inner(conn: zbus::Connection, sink: Sink, commands: async_channel::
             }
             Ev::Cmd(cmd) => {
                 let Some(name) = st.active().map(|p| p.name.clone()) else { continue };
-                let method = match cmd {
-                    Command::PlayPause => "PlayPause",
-                    Command::Next => "Next",
-                    Command::Previous => "Previous",
+                let r = match cmd {
+                    Command::PlayPause => call(&conn, &name, "PlayPause", &()).await,
+                    Command::Next => skip(&st, &name, true).await,
+                    Command::Previous => skip(&st, &name, false).await,
                     _ => continue,
                 };
-                let r = async {
-                    Proxy::new(&conn, name.as_str(), PATH, PLAYER).await?.call_method(method, &()).await.map(|_| ())
-                }
-                .await;
                 if let Err(e) = r {
-                    log("müzik", format!("{method}: {e}"));
+                    log("müzik", format!("{cmd:?}: {e}"));
                 }
             }
         }
     }
     Ok(())
 }
+
+async fn call<B>(conn: &zbus::Connection, name: &str, method: &str, body: &B) -> zbus::Result<()>
+where
+    B: serde::Serialize + zbus::zvariant::DynamicType,
+{
+    Proxy::new(conn, name, PATH, PLAYER).await?.call_method(method, body).await.map(|_| ())
+}
+
+/// Sonraki / önceki parça. Tarayıcıdaki videolar (YouTube) çoğu zaman `CanGoNext`/`CanGoPrevious` vermez:
+/// sayfa Media Session'a parça geçişi bildirmedikçe Firefox `Next`'i "şu an kullanılamaz" diye reddeder. O zaman
+/// sarılabiliyorsa öncekinde başa, sonrakinde sona gidilir: video biter, YouTube'un otomatik oynatması
+/// sıradakine geçer. Yetenekler o an okunur (her oynatıcı değişikliğini sinyalle bildirmez).
+///
+/// `SetPosition` kullanılır, `Seek` değil: YouTube konum bildirmeyi çoğu zaman keser (Firefox `Position` 0,
+/// `mpris:length` yok verir) ve göreli `Seek` o zaman hiçbir şey yapmaz; mutlak `SetPosition` ise çalışır. Uzunluk
+/// bilinmiyorsa sona gitmek için çok ileri bir konum verilir, Firefox videonun sonuna kırpar.
+async fn skip(st: &State, name: &str, next: bool) -> zbus::Result<()> {
+    let props = st.props(name).await?.get_all(iface(PLAYER)).await?;
+    let b = |k: &str| props.get(k).and_then(|v| bool::try_from(v).ok()).unwrap_or(false);
+    let (can, method) = if next { (b("CanGoNext"), "Next") } else { (b("CanGoPrevious"), "Previous") };
+    let meta = props
+        .get("Metadata")
+        .and_then(|v| HashMap::<String, OwnedValue>::try_from(v.try_clone().ok()?).ok())
+        .unwrap_or_default();
+    let track = meta.get("mpris:trackid").and_then(|v| zbus::zvariant::ObjectPath::try_from(v.try_clone().ok()?).ok());
+    let (true, false, Some(track)) = (b("CanSeek"), can, track) else {
+        return call(&st.conn, name, method, &()).await;
+    };
+    let target = if next {
+        meta.get("mpris:length")
+            .and_then(|v| i64::try_from(v).ok().or_else(|| u64::try_from(v).ok().map(|u| u as i64)))
+            .filter(|l| *l > 0)
+            .unwrap_or(FAR_END_US)
+    } else {
+        0
+    };
+    call(&st.conn, name, "SetPosition", &(track, target)).await
+}
+
+/// Uzunluğu bilinmeyen videoda "sona git" konumu: 24 saat.
+const FAR_END_US: i64 = 24 * 3600 * 1_000_000;
 
 fn percent_decode(s: &str) -> String {
     let bytes = s.as_bytes();

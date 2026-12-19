@@ -48,7 +48,8 @@ Alıcı bu değerleri aldığı andan sonra kendisi ilerletir. Atlama, duraklatm
 getirir.
 
 **Vurgu renkleri** (`Style.accent`): `blue` #3daee9, `green` #5fd38a, `orange` #f6a04d, `purple` #b48ef0,
-`pink` #f277a8, `system` sistem vurgusu (`kdeglobals` `[General] AccentColor`, yoksa #7da2e8).
+`pink` #f277a8, `system` sistem vurgusu (`kdeglobals` `[General] AccentColor`, yoksa
+`[Colors:Selection] BackgroundNormal`, o da yoksa #3daee9). Varsayılan `system`.
 
 ## Yöntemler
 

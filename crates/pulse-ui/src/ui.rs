@@ -63,6 +63,11 @@ const HOT_DWELL: Duration = Duration::from_millis(150);
 const EMERGE: Duration = Duration::from_millis(50);
 /// Gizlenirken: tutamaç boyutuna küçülme süresi (yay ~0,45 sn), sonra yüzey kalkar.
 const RETREAT: Duration = Duration::from_millis(450);
+/// Açık adadan (görünmez payıyla birlikte) imleç çıkınca küçülmeden önce bekleme. İmleç bu sürede dönerse
+/// küçülme iptal olur.
+const CLOSE_DELAY: Duration = Duration::from_millis(1500);
+/// Açık adanın çevresindeki görünmez pay: içindeki imleç ve tıklamalar adayı kapatmaz, dışına tıklamak kapatır.
+pub const MARGIN: f32 = 50.0;
 
 pub struct Ui {
     pub pulse: Pulse,
@@ -86,6 +91,15 @@ pub struct Ui {
     hot: Option<OverlayHandle<Hot>>,
     hot_shown: bool,
     hot_open_at: Option<Instant>,
+    /// Tutamacın kalkacağı an (ayardaki süre); imleç üstündeyken `None`.
+    hot_until: Option<Instant>,
+    /// Tutamacın süresi doldu: ada yeniden görünene kadar gelmez.
+    hot_spent: bool,
+    hot_over: bool,
+    /// Açık ada + görünmez pay (overlay koordinatlarında), dışarı tıklama yakalayıcısının deliği.
+    area: Option<[f32; 4]>,
+    /// Yakalayıcıya en son verilen delik; `None`: yakalayıcı yok.
+    outside: Option<[f32; 4]>,
     /// Ada tutamaçtan büyüyor / tutamağa küçülüyor.
     emerge_until: Option<Instant>,
     retreat_until: Option<Instant>,
@@ -114,6 +128,11 @@ impl Ui {
             hot: None,
             hot_shown: false,
             hot_open_at: None,
+            hot_until: None,
+            hot_spent: false,
+            hot_over: false,
+            area: None,
+            outside: None,
             emerge_until: None,
             retreat_until: None,
             closed_at: None,
@@ -190,6 +209,7 @@ impl Ui {
                 Control::TimerToggle => self.pulse.timer_toggle(now),
                 Control::DismissPopup => self.pulse.dismiss_popup(),
             },
+            Msg::Theme => crate::style::refresh_system_accent(),
         }
         self.after();
     }
@@ -243,13 +263,7 @@ impl Ui {
     pub fn open(&mut self, page: Option<Page>) {
         self.hover_open_at = None;
         self.hover_close_at = None;
-        if self.pulse.open(page) {
-            if let Some(me) = &self.me {
-                if self.pulse.config.expand == Expand::Click {
-                    me.set_outside(Some(rune::OutsideArea { holes: vec![crate::island_hole(&self.pulse.config)], bands: [0.0; 4] }));
-                }
-            }
-        }
+        self.pulse.open(page);
         self.after();
     }
 
@@ -259,9 +273,6 @@ impl Ui {
         if self.pulse.close() {
             self.closed_at = Some(Instant::now());
             self.weather_asked = false;
-            if let Some(me) = &self.me {
-                me.set_outside(None);
-            }
         }
         self.after();
     }
@@ -287,7 +298,7 @@ impl Ui {
         } else {
             self.hover_open_at = None;
             if self.pulse.is_open() && self.pulse.config.expand == Expand::Hover {
-                self.hover_close_at = Some(now + Duration::from_millis(380));
+                self.hover_close_at = Some(now + CLOSE_DELAY);
             }
         }
         self.after();
@@ -301,6 +312,11 @@ impl Ui {
     /// İmleç tutamağın üstüne geldi ya da ayrıldı.
     pub fn hot_hover(&mut self, over: bool) {
         let now = Instant::now();
+        // İmleç üstündeyken tutamaç kalkmaz; ayrılınca süre baştan.
+        self.hot_over = over;
+        if self.hot_shown {
+            self.hot_until = (!over).then(|| now + self.handle_linger());
+        }
         let just_closed = self.closed_at.is_some_and(|t| now.duration_since(t) < Duration::from_millis(900));
         self.hot_open_at = (over && !just_closed && self.pulse.hot_zone()).then(|| now + HOT_DWELL);
         self.after();
@@ -331,7 +347,7 @@ impl Ui {
             self.hot_open_at = None;
             self.open(None);
             // İmleç kenarda kaldı, adaya inmedi: kısa süre sonra kapan.
-            self.hover_close_at = Some(now + Duration::from_millis(1500));
+            self.hover_close_at = Some(now + CLOSE_DELAY);
             self.after();
             return;
         }
@@ -364,6 +380,28 @@ impl Ui {
         self.after();
     }
 
+    fn handle_linger(&self) -> Duration {
+        Duration::from_secs(u64::from(self.pulse.config.handle_secs))
+    }
+
+    /// Açık adanın (görünmez payıyla) yeni yeri.
+    pub fn set_area(&mut self, rect: [f32; 4]) {
+        self.area = Some(rect);
+        self.sync_outside();
+    }
+
+    /// Ada açıkken dışarı tıklama yakalayıcısı: yalnız ada ve görünmez payı dışında kalan tıklamalar kapatır.
+    fn sync_outside(&mut self) {
+        let want = if self.pulse.is_open() { self.area } else { None };
+        if want == self.outside {
+            return;
+        }
+        self.outside = want;
+        if let Some(me) = &self.me {
+            me.set_outside(want.map(|r| rune::OutsideArea { holes: vec![r], bands: [0.0; 4] }));
+        }
+    }
+
     /// Her değişiklikten sonra: görünürlük, istekler, bir sonraki uyanma.
     pub fn after(&mut self) {
         let now = Instant::now();
@@ -393,7 +431,20 @@ impl Ui {
                 }
             }
         }
-        let hot = self.pulse.hot_zone() && !self.shown;
+        // Tutamaç (ekranı kaplayan pencerede gizli adanın yerindeki çizgi) ayardaki süre kadar kalır, sonra
+        // tamamen kalkar. Ada yeniden görünene (yeni olay) ya da pencere ekranı bırakana kadar gelmez.
+        let wanted = self.pulse.hot_zone() && !self.shown;
+        if !wanted {
+            self.hot_spent = false;
+            self.hot_until = None;
+        } else if !self.hot_spent && !self.hot_shown {
+            self.hot_until = Some(now + self.handle_linger());
+        }
+        if wanted && !self.hot_over && self.hot_until.is_some_and(|t| t <= now) {
+            self.hot_spent = true;
+            self.hot_until = None;
+        }
+        let hot = wanted && !self.hot_spent;
         if let Some(h) = &self.hot {
             if hot != self.hot_shown {
                 if hot { h.show() } else { h.hide() }
@@ -402,6 +453,8 @@ impl Ui {
         }
         if !hot {
             self.hot_open_at = None;
+            // Yüzey kalkınca "ayrıldı" bildirimi gelmez.
+            self.hot_over = false;
         }
         if self.pulse.view() == View::Open(Page::Weather) && !self.weather_asked {
             self.weather_asked = true;
@@ -416,6 +469,7 @@ impl Ui {
         add(self.hover_open_at);
         add(self.hover_close_at);
         add(self.hot_open_at);
+        add(self.hot_until);
         add(self.emerge_until);
         add(self.retreat_until);
         add(self.taken.as_ref().map(|(_, t)| *t));
@@ -426,6 +480,7 @@ impl Ui {
         if let Some(s) = &self.sched {
             s.set(next);
         }
+        self.sync_outside();
         // Kilit ekranı ve diğer dinleyiciler için (docs/STATE.md); yalnız gerçek değişiklik yayımlanır.
         pulse_sources::state::publish(self.pulse.snapshot(now));
     }

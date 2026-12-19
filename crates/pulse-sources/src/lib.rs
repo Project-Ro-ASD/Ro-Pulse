@@ -19,6 +19,7 @@ mod notifications;
 mod osd;
 pub mod plasma_osd;
 pub mod state;
+mod theme;
 pub mod weather;
 mod windowstate;
 
@@ -27,6 +28,8 @@ mod windowstate;
 pub enum Msg {
     Event(Event),
     Control(Control),
+    /// Sistemin vurgu rengi ya da renk şeması değişti.
+    Theme,
 }
 
 /// `org.ro.Pulse` D-Bus servisinden gelen istekler.
@@ -173,6 +176,7 @@ async fn run_dbus(ex: Arc<async_executor::Executor<'static>>, modules: pulse_cor
     let (weather_tx, weather_rx) = async_channel::unbounded();
 
     ex.spawn(control::serve(session.clone(), sink.clone())).detach();
+    ex.spawn(theme::run(session.clone(), sink.clone())).detach();
     if modules.music {
         ex.spawn(mpris::run(session.clone(), sink.clone(), music_rx)).detach();
     }

@@ -36,15 +36,36 @@ fn accent(a: Accent) -> Color {
         Accent::Orange => rgb(0xf6a04d),
         Accent::Purple => rgb(0xb48ef0),
         Accent::Pink => rgb(0xf277a8),
-        Accent::System => system_accent().unwrap_or(rgb(0x7da2e8)),
+        Accent::System => *system_accent().lock().unwrap_or_else(|e| e.into_inner()),
     }
 }
 
-/// Sistemin vurgu rengi: `kdeglobals` → `[General] AccentColor=r,g,b`.
-fn system_accent() -> Option<Color> {
-    let dir = pulse_core::config::user_config_dir()?;
-    let ini = pulse_core::ini::Ini::parse(&std::fs::read_to_string(dir.join("kdeglobals")).ok()?);
-    let v = ini.get("General", "AccentColor")?;
+/// Sistemin vurgu rengi, önbellekte: her çizimde dosya okunmaz. Tema değişince [`refresh_system_accent`].
+fn system_accent() -> &'static std::sync::Mutex<Color> {
+    static ACCENT: std::sync::OnceLock<std::sync::Mutex<Color>> = std::sync::OnceLock::new();
+    ACCENT.get_or_init(|| std::sync::Mutex::new(read_system_accent()))
+}
+
+/// `kdeglobals` yeniden okunur (KDE tema/vurgu değişikliği sinyali gelince).
+pub fn refresh_system_accent() {
+    *system_accent().lock().unwrap_or_else(|e| e.into_inner()) = read_system_accent();
+}
+
+/// `kdeglobals`: `[General] AccentColor` (elle ya da duvar kâğıdından seçilen vurgu), yoksa renk şemasının
+/// seçim rengi `[Colors:Selection] BackgroundNormal`, o da yoksa Breeze'in vurgusu.
+fn read_system_accent() -> Color {
+    let ini = pulse_core::config::user_config_dir()
+        .and_then(|d| std::fs::read_to_string(d.join("kdeglobals")).ok())
+        .map(|t| pulse_core::ini::Ini::parse(&t))
+        .unwrap_or_default();
+    ini.get("General", "AccentColor")
+        .and_then(parse_rgb)
+        .or_else(|| ini.get("Colors:Selection", "BackgroundNormal").and_then(parse_rgb))
+        .unwrap_or(rgb(0x3daee9))
+}
+
+/// `r,g,b` (KConfig renk biçimi).
+fn parse_rgb(v: &str) -> Option<Color> {
     let mut it = v.split(',').map(|p| p.trim().parse::<u8>().ok());
     let (r, g, b) = (it.next()??, it.next()??, it.next()??);
     Some(Color::srgb_u8(r, g, b))
