@@ -382,6 +382,13 @@ mod tests {
     }
 
     #[test]
+    fn yerlesim_varsayilan() {
+        let c = Config::from_ini(&Ini::parse("[General]\nEnabled=true\n"));
+        assert_eq!(c.placement, Placement::default());
+        assert!(c.modules.music && c.modules.notifications && c.modules.clipboard && c.modules.osd);
+    }
+
+    #[test]
     fn yerlesim() {
         let c = Config::from_ini(&Ini::parse("[Placement]\nMusic=system\nOsd=both\n[Modules]\nClipboard=false\nMusic=true\n"));
         assert_eq!(c.placement.music, Place::System);

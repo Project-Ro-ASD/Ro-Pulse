@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Plasma'nın ekran göstergesi (OSD): ses/parlaklık göstergesi yalnız Pulse'taysa Plasma'nınki kapatılır.
 //!
-//! plasmashell `plasmarc` → `[OSD] Enabled` anahtarını her gösterimde okur ve dosyayı izler; yeniden başlatma
-//! gerekmez. Gösterge çağrıları (`org.kde.osdService`) yine gelir, Pulse onları izlemeye devam eder.
+//! plasmashell `plasmarc` → `[OSD] Enabled` anahtarını her gösterimde okur. Değişikliği dosyayı izleyerek değil
+//! KConfig bildirimiyle (`KConfigWatcher`, plasma-workspace 6.8 shell/osd.cpp) alır: bu yüzden `--notify` ile
+//! yazılır. Yeniden başlatma gerekmez. Gösterge çağrıları (`org.kde.osdService`) yine gelir, Pulse onları izlemeye devam eder.
 //!
 //! Kapatmayı Pulse yaptıysa yanına `RoPulseOwned=true` yazar; geri açarken yalnız kendi yazdığını siler.
 //! Kullanıcı göstergeyi zaten kapatmışsa dokunulmaz. Pulse çökerse `ro-pulse.service` →
@@ -30,7 +31,7 @@ fn read(key: &str, default: &str) -> String {
 
 fn write(key: &str, value: Option<&str>) -> bool {
     let mut cmd = Command::new("kwriteconfig6");
-    cmd.args(["--file", FILE, "--group", GROUP, "--key", key]);
+    cmd.args(["--file", FILE, "--group", GROUP, "--key", key, "--notify"]);
     match value {
         Some(v) => cmd.arg(v),
         None => cmd.arg("--delete"),

@@ -3,7 +3,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ro-pulse\n"
-"Report-Msgid-Bugs-To: https://github.com/Project-Ro-ASD/Ro-DynamicIsland\n"
+"Report-Msgid-Bugs-To: https://github.com/Project-Ro-ASD/Ro-Pulse\n"
 "POT-Creation-Date: 2026-12-18 00:00+0000\n"
 "PO-Revision-Date: 2026-12-18 00:00+0000\n"
 "Last-Translator: Ro-ASD Maintainers <maintainers@project-ro-asd.org>\n"
