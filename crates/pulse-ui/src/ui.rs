@@ -184,6 +184,11 @@ impl Ui {
                 Control::Open => self.open(None),
                 Control::OpenPage(page) => self.open(Some(page)),
                 Control::Close => self.close(),
+                Control::PlayPause => self.send(Command::PlayPause),
+                Control::Next => self.send(Command::Next),
+                Control::Previous => self.send(Command::Previous),
+                Control::TimerToggle => self.pulse.timer_toggle(now),
+                Control::DismissPopup => self.pulse.dismiss_popup(),
             },
         }
         self.after();
@@ -421,5 +426,7 @@ impl Ui {
         if let Some(s) = &self.sched {
             s.set(next);
         }
+        // Kilit ekranı ve diğer dinleyiciler için (docs/STATE.md); yalnız gerçek değişiklik yayımlanır.
+        pulse_sources::state::publish(self.pulse.snapshot(now));
     }
 }

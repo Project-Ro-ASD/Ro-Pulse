@@ -7,6 +7,15 @@
 //! göstergesi de çıkmaya devam eder (ilk aşamada bilerek kabul edildi, bkz. docs/ARCHITECTURE.md §1).
 //!
 //! Yöntemler plasma-workspace 6.8.4 `shell/osd.h`'den.
+//!
+//! Parlaklık kaydırıcıları (Kontrol Merkezi, Plasma'nın parlaklık uygulamacığı) parlaklığı
+//! `SetBrightnessWithContext(değer, SuppressIndicator, …)` ile değiştirir: gösterge çağrısı hiç yapılmaz. Ses
+//! kaydırıcısı ise göstergeyi açar. Tutarlı olsun diye `org.kde.ScreenBrightness` `BrightnessChanged` sinyali
+//! de izlenir ve değişikliği bir dış istemci yaptıysa gösterilir. PowerDevil'in kendi değişiklikleri (parlaklık
+//! tuşları, boşta karartma) `"(internal)"` kaynağıyla gelir: tuşlar zaten göstergeyi çağırır, karartma
+//! gösterilmez.
+
+use std::collections::HashMap;
 
 use futures_lite::StreamExt;
 use pulse_core::Event;
@@ -15,9 +24,48 @@ use zbus::message::Type;
 use crate::{Msg, Sink, log};
 
 pub async fn run(sink: Sink) {
-    if let Err(e) = monitor(&sink).await {
-        log("gösterge", format!("osdService izlenemiyor: {e}"));
+    let osd = async {
+        if let Err(e) = monitor(&sink).await {
+            log("gösterge", format!("osdService izlenemiyor: {e}"));
+        }
+    };
+    let brightness = async {
+        if let Err(e) = brightness(&sink).await {
+            log("gösterge", format!("ekran parlaklığı izlenemiyor: {e}"));
+        }
+    };
+    futures_lite::future::zip(osd, brightness).await;
+}
+
+/// Bir dış istemcinin (kaydırıcı) yaptığı parlaklık değişikliği: PowerDevil göstergeyi bastırdığı için burada.
+async fn brightness(sink: &Sink) -> zbus::Result<()> {
+    const DEST: &str = "org.kde.ScreenBrightness";
+    let conn = zbus::Connection::session().await?;
+    let root = zbus::Proxy::new(&conn, DEST, "/org/kde/ScreenBrightness", "org.kde.ScreenBrightness").await?;
+    let mut changes = root.receive_signal("BrightnessChanged").await?;
+    let mut max: HashMap<String, i32> = HashMap::new();
+    while let Some(msg) = changes.next().await {
+        // (ekran, değer, kaynak istemci, kaynak bağlamı)
+        let Ok((display, value, client, _)) = msg.body().deserialize::<(String, i32, String, String)>() else { continue };
+        if !client.starts_with(':') {
+            continue;
+        }
+        let top = match max.get(&display) {
+            Some(m) => *m,
+            None => {
+                let path = format!("/org/kde/ScreenBrightness/{display}");
+                let Ok(p) = zbus::Proxy::new(&conn, DEST, path, "org.kde.ScreenBrightness.Display").await else { continue };
+                let Ok(m) = p.get_property::<i32>("MaxBrightness").await else { continue };
+                max.insert(display, m);
+                m
+            }
+        };
+        if top > 0 {
+            let pct = (f64::from(value) * 100.0 / f64::from(top)).round() as i32;
+            sink(Msg::Event(Event::Brightness(self::pct(pct))));
+        }
     }
+    Ok(())
 }
 
 async fn monitor(sink: &Sink) -> zbus::Result<()> {

@@ -8,6 +8,7 @@
 //!
 //! Durum (kararlar 2026-12-18/19, VM testi): büyütülmüş pencerede yalnız boştaki ada çekilir (pencere
 //! başlığıyla çakışmasın); tam ekranda ada gizlenir; tam ekrandaki pencere oyunsa hiç gelmez (bkz. [`is_game`]).
+//! Odak panelde ya da açılır pencerede kalırsa son etkin normal pencere sayılır.
 
 use std::collections::HashMap;
 
@@ -41,14 +42,21 @@ struct App {
     app: Option<String>,
     /// "Masaüstünü göster" kipi: pencereler gizli, ada normal davranır.
     showing_desktop: bool,
+    /// Son etkin normal pencere. Odak bir panelde, açılır pencerede (Kontrol Merkezi) ya da hiçbir yerde
+    /// değilse ekranın durumu ona göre: açılır pencere kapanınca KWin odağı her zaman geri vermiyor.
+    last: Option<u32>,
 }
 
 impl App {
     fn update(&mut self) {
+        let normal = |w: &Window| w.flags & MINIMIZED == 0 && w.flags & SKIP_TASKBAR == 0;
         let active = if self.showing_desktop {
             None
+        } else if let Some((id, _)) = self.windows.iter().find(|(_, w)| w.flags & ACTIVE != 0 && normal(w)) {
+            self.last = Some(*id);
+            self.windows.get(id)
         } else {
-            self.windows.values().find(|w| w.flags & ACTIVE != 0 && w.flags & MINIMIZED == 0 && w.flags & SKIP_TASKBAR == 0)
+            self.last.and_then(|id| self.windows.get(&id)).filter(|w| normal(w))
         };
         let screen = match active {
             Some(w) if w.flags & FULLSCREEN != 0 && is_game(&w.app_id, w.pid, &self.game_apps) => Screen::Game,
@@ -104,7 +112,7 @@ pub fn run(sink: Sink, game_apps: Vec<String>) -> Result<(), String> {
     let mut queue = conn.new_event_queue();
     let qh = queue.handle();
     conn.display().get_registry(&qh, ());
-    let mut app = App { sink, game_apps, manager: None, windows: HashMap::new(), screen: None, app: None, showing_desktop: false };
+    let mut app = App { sink, game_apps, manager: None, windows: HashMap::new(), screen: None, app: None, showing_desktop: false, last: None };
     queue.roundtrip(&mut app).map_err(|e| e.to_string())?;
     if app.manager.is_none() {
         return Err("org_kde_plasma_window_management yok".into());
