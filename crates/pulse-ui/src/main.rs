@@ -22,6 +22,9 @@ use crate::ui::Ui;
 /// tıklamayı alttaki pencereye geçirir; yalnız ada tıklama alır.
 const SURFACE: (f32, f32) = (440.0, 420.0);
 
+/// Katman yüzeylerinin ad alanı (KWin'de pencere türü), bkz. `main`.
+const LAYER_NAMESPACE: &str = "dock";
+
 pub fn surface_size(c: &Config) -> (f32, f32) {
     let k = c.size.scale();
     (SURFACE.0 * k, SURFACE.1 * k)
@@ -76,7 +79,10 @@ fn main() {
         Position::Center => (Align::Center, 0.0),
         Position::Right => (Align::End, 12.0),
     };
-    let mut spec = OverlaySpec::new("ro-pulse", surface_size(&config), views::view)
+    // Katman yüzeyi ad alanı "dock": KWin layer-shell yüzeyinin türünü ad alanından çıkarır ve "Masaüstünü
+    // göster" kipinde masaüstü ile dock dışındaki her şeyi gizler (kwin 6.8.4 workspace.cpp,
+    // breaksShowingDesktop). "dock" türü bu kipte görünür kalır ve belirince kipi bozmaz.
+    let mut spec = OverlaySpec::new(LAYER_NAMESPACE, surface_size(&config), views::view)
         .align(align)
         .inset(inset)
         .options(OverlayOptions { input: OverlayInput::Regions, ..OverlayOptions::default() })
@@ -92,7 +98,7 @@ fn main() {
 
     // Ada gizliyken üst ortadaki tutamaç (minik siyah bar, bkz. Ui::hot_hover).
     let hot = app.overlay(
-        OverlaySpec::new("ro-pulse-hot", style::HANDLE_SURFACE, ui::hot_view)
+        OverlaySpec::new(LAYER_NAMESPACE, style::HANDLE_SURFACE, ui::hot_view)
             .align(align)
             .inset(inset)
             .interactive(true)
