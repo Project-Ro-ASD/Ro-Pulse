@@ -83,10 +83,13 @@ karar verir; arayüz yalnız çizer. Böylece kaynaklar ve arayüz ayrı ayrı t
 
 ### Ekranı kaplayan pencere (karar 2026-12-18, VM testinden sonra)
 
+- **Tutamaç (karar 2026-12-19, VM testi):** ada gizliyken üst ortada minik siyah bir bar durur (ayrı, 120 × 14 pt
+  katman yüzeyi). Üstüne gelince 0,15 sn beklemeyle ya da tıklayınca ada bu bardan yaylanarak büyür; gizlenirken
+  bara küçülüp yüzey kalkar. Oyunda tutamaç da yok.
 - **Büyütülmüş pencere:** boştaki ada çekilir, çünkü ortalanmış pencere başlığının üstüne biniyordu (karar
   2026-12-19). Müzik, zamanlayıcı ve olaylar görünür; üst kenarda bekletince açılır.
 - **Tam ekran** (tarayıcı, video): ada gizlenir; olay gelince kısa süre iner ("Ekranı kaplayan pencerede" ayarı),
-  imleç üst kenarda 0,4 sn bekletilince açılır (üst kenarda 360 × 2 pt'lik ayrı bir yakalama yüzeyi).
+  üst ortadaki tutamaçla açılır.
 - **Tam ekran oyun:** ada hiç gelmez; olaylar da inmez. Oyun: `steam_app_*`, `*.exe`, gamescope kimlikleri; süreç
   ortamında `SteamAppId`/`SteamGameId`/Lutris/Heroic değişkenleri; Wine/Proton ikilisi; `ro-pulserc`
   `[General] GameApps=` listesi.

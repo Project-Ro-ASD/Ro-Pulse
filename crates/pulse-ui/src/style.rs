@@ -123,3 +123,12 @@ pub fn radius(c: &Config, v: View, h: f32) -> f32 {
         }
     }
 }
+
+/// Gizliyken üst ortada duran tutamaç (siyah minik bar) ve adanın ondan büyüyüp ona küçüldüğü boyut.
+pub const HANDLE: (f32, f32) = (56.0, 6.0);
+/// Adanın ekranın üst kenarından uzaklığı.
+pub const TOP: f32 = 8.0;
+/// Tutamacın üst kenardan uzaklığı: en üstte, pencere başlığının yazısına binmesin.
+pub const HANDLE_TOP: f32 = 2.0;
+/// Tutamaç yüzeyinin boyutu: bardan geniş, imleç kolay tutsun.
+pub const HANDLE_SURFACE: (f32, f32) = (120.0, 14.0);

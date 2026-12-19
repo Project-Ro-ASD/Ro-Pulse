@@ -5,9 +5,9 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use pulse_core::{Config, Expand, Page, Pulse, View};
+use pulse_core::{Animation, Config, Expand, Page, Pulse, View};
 use pulse_sources::{Command, Control, Msg, Sources};
-use rune::{Cx, El, Image, ImageCache, OverlayHandle, el};
+use rune::{Color, Cx, El, Image, ImageCache, OverlayHandle, col, el};
 
 use crate::sched::Sched;
 
@@ -37,17 +37,32 @@ pub const ICONS: &[(&str, &[&str])] = &[
     ("info", &["dialog-information-symbolic", "dialog-information"]),
 ];
 
-/// Tam ekranda üst kenardaki ince yakalama bölgesi: imleç burada bekletilince ada açılır.
+/// Ada gizliyken (büyütülmüş pencerede boşta, tam ekranda) üst ortada duran tutamaç: minik siyah bar.
+/// Üstüne gelince kısa bir beklemeyle ya da tıklayınca ada bu bardan büyüyerek açılır.
 pub struct Hot {
     pub main: OverlayHandle<Ui>,
 }
 
 pub fn hot_view(_: &Hot, _: &mut Cx<Hot>) -> El {
-    el().key("hot").w_full().h_full().hit().on_hover_change(|h: &mut Hot, over, _| h.main.update(move |s, _| s.hot_hover(over)))
+    let (w, h) = crate::style::HANDLE;
+    col()
+        .key("hot")
+        .w_full()
+        .h_full()
+        .items_center()
+        .hit()
+        .on_hover_change(|h: &mut Hot, over, _| h.main.update(move |s, _| s.hot_hover(over)))
+        .on_press(|h: &mut Hot| h.main.update(|s, _| s.hot_press()))
+        .child(el().h(crate::style::HANDLE_TOP))
+        .child(el().key("handle").w(w).h(h).radius(h / 2.0).fill(Color::BLACK).border(1.0, Color::WHITE.alpha(0.22)))
 }
 
-/// Üst kenarda bekletme süresi (yanlışlıkla açılmasın).
-const HOT_DWELL: Duration = Duration::from_millis(400);
+/// Tutamağın üstünde bekleme süresi (yanlışlıkla açılmasın; tutamaç zaten açık bir hedef).
+const HOT_DWELL: Duration = Duration::from_millis(150);
+/// Görünürken: tutamaç boyutunda bir kare, sonra yay animasyonuyla asıl boyuta.
+const EMERGE: Duration = Duration::from_millis(50);
+/// Gizlenirken: tutamaç boyutuna küçülme süresi (yay ~0,45 sn), sonra yüzey kalkar.
+const RETREAT: Duration = Duration::from_millis(450);
 
 pub struct Ui {
     pub pulse: Pulse,
@@ -71,6 +86,9 @@ pub struct Ui {
     hot: Option<OverlayHandle<Hot>>,
     hot_shown: bool,
     hot_open_at: Option<Instant>,
+    /// Ada tutamaçtan büyüyor / tutamağa küçülüyor.
+    emerge_until: Option<Instant>,
+    retreat_until: Option<Instant>,
 }
 
 impl Ui {
@@ -94,6 +112,8 @@ impl Ui {
             hot: None,
             hot_shown: false,
             hot_open_at: None,
+            emerge_until: None,
+            retreat_until: None,
         }
     }
 
@@ -259,15 +279,38 @@ impl Ui {
         self.after();
     }
 
-    /// İmleç tam ekrandaki yakalama bölgesine girdi ya da çıktı.
+    /// Ada tutamaç boyutunda mı çiziliyor (büyüme ya da küçülme anı).
+    pub fn handle_shape(&self) -> bool {
+        self.emerge_until.is_some() || self.retreat_until.is_some()
+    }
+
+    /// İmleç tutamağın üstüne geldi ya da ayrıldı.
     pub fn hot_hover(&mut self, over: bool) {
         self.hot_open_at = (over && self.pulse.hot_zone()).then(|| Instant::now() + HOT_DWELL);
         self.after();
     }
 
+    /// Tutamağa tıklandı: hemen aç.
+    pub fn hot_press(&mut self) {
+        self.hot_open_at = Some(Instant::now());
+        self.tick();
+    }
+
     pub fn tick(&mut self) {
         let now = Instant::now();
         self.pulse.tick(now);
+        if self.emerge_until.is_some_and(|t| t <= now) {
+            self.emerge_until = None;
+        }
+        if self.retreat_until.is_some_and(|t| t <= now) {
+            self.retreat_until = None;
+            if !self.pulse.visible() {
+                if let Some(me) = &self.me {
+                    me.hide();
+                }
+                self.shown = false;
+            }
+        }
         if self.hot_open_at.is_some_and(|t| t <= now) {
             self.hot_open_at = None;
             self.open(None);
@@ -309,13 +352,32 @@ impl Ui {
     pub fn after(&mut self) {
         let now = Instant::now();
         let visible = self.pulse.visible();
+        let animate = self.pulse.config.animation != Animation::Off;
         if let Some(me) = &self.me {
-            if visible != self.shown {
-                if visible { me.show() } else { me.hide() }
-                self.shown = visible;
+            if visible {
+                self.retreat_until = None;
+                if !self.shown {
+                    // Görünür oluyor: önce tutamaç boyutunda, sonra yaylanarak asıl boyuta.
+                    me.show();
+                    self.shown = true;
+                    if animate {
+                        self.emerge_until = Some(now + EMERGE);
+                    }
+                }
+            } else if self.shown {
+                if animate {
+                    // Gizleniyor: önce tutamağa küçül, yüzey sonra kalkar (tick).
+                    if self.retreat_until.is_none() {
+                        self.retreat_until = Some(now + RETREAT);
+                        self.emerge_until = None;
+                    }
+                } else {
+                    me.hide();
+                    self.shown = false;
+                }
             }
         }
-        let hot = self.pulse.hot_zone();
+        let hot = self.pulse.hot_zone() && !self.shown;
         if let Some(h) = &self.hot {
             if hot != self.hot_shown {
                 if hot { h.show() } else { h.hide() }
@@ -338,6 +400,8 @@ impl Ui {
         add(self.hover_open_at);
         add(self.hover_close_at);
         add(self.hot_open_at);
+        add(self.emerge_until);
+        add(self.retreat_until);
         add(self.taken.as_ref().map(|(_, t)| *t));
         // Açık müzik sayfasında ilerleme çubuğu saniyede bir.
         if visible && self.pulse.view() == View::Open(Page::Music) && self.pulse.playing() {

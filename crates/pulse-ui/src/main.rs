@@ -90,9 +90,9 @@ fn main() {
     ui.cpu = cpu;
     let overlay = app.overlay(spec, ui);
 
-    // Tam ekranda üst kenardaki yakalama bölgesi (gizliyken açılır, bkz. Ui::hot_hover).
+    // Ada gizliyken üst ortadaki tutamaç (minik siyah bar, bkz. Ui::hot_hover).
     let hot = app.overlay(
-        OverlaySpec::new("ro-pulse-hot", (360.0, 2.0), ui::hot_view)
+        OverlaySpec::new("ro-pulse-hot", style::HANDLE_SURFACE, ui::hot_view)
             .align(align)
             .inset(inset)
             .interactive(true)

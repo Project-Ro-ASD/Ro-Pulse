@@ -25,7 +25,9 @@ pub fn view(s: &Ui, _cx: &mut Cx<Ui>) -> El {
     let c = &s.pulse.config;
     let p = Palette::new(c);
     let v = s.pulse.view();
+    let handle = s.handle_shape();
     let content = match v {
+        _ if handle => el(),
         View::Idle => idle(s, &p),
         View::Intro => intro(s, &p),
         View::Music => music_compact(s, &p),
@@ -46,8 +48,12 @@ pub fn view(s: &Ui, _cx: &mut Cx<Ui>) -> El {
     let mut island = col().key("island").fill(p.bg).hit().on_press(|s: &mut Ui| s.press_island()).on_hover_change(
         |s: &mut Ui, over, _| s.hover(over),
     );
-    island = match style::compact_size(v) {
-        Some((w, h)) => island.w(w).h(h).radius(style::radius(c, v, h)).clip_rounded(style::radius(c, v, h)),
+    let size = if handle { Some(style::HANDLE) } else { style::compact_size(v) };
+    island = match size {
+        Some((w, h)) => {
+            let r = if handle { h / 2.0 } else { style::radius(c, v, h) };
+            island.w(w).h(h).radius(r).clip_rounded(r)
+        }
         None => island.w(XW).radius(style::radius(c, v, 100.0)).clip_rounded(style::radius(c, v, 100.0)),
     };
     island = island.shadow(6.0, 22.0, Color::BLACK.alpha(0.4));
@@ -57,7 +63,7 @@ pub fn view(s: &Ui, _cx: &mut Cx<Ui>) -> El {
 
     // Albüm kapağı arka planı: çok küçük yüklenmiş kapak büyütülünce yumuşak bir zemin olur (GPU bulanıklığı yok).
     let music_view = matches!(v, View::Intro | View::Music | View::VolumeMusic | View::Open(Page::Music));
-    if c.art != Art::Off && music_view && s.pulse.music_active() {
+    if c.art != Art::Off && music_view && s.pulse.music_active() && !handle {
         if let Some((_, tiny)) = s.art.as_ref().filter(|(_, t)| t.size().is_some()) {
             let dark = if c.art == Art::Vivid { 0.26 } else { 0.46 };
             island = island.child(
@@ -70,11 +76,13 @@ pub fn view(s: &Ui, _cx: &mut Cx<Ui>) -> El {
     island = island.child(content.key(format!("{v:?}")));
 
     let mut wrap = el().key("wrap").child(island);
-    if s.pulse.bubble() {
+    if s.pulse.bubble() && !handle {
         let (w, _) = style::compact_size(View::Music).unwrap_or((208.0, 36.0));
         wrap = wrap.child(bubble(s, &p).absolute(w + 8.0, 0.0));
     }
-    col().key("root").w_full().h_full().items_center().child(el().h(8.0)).child(wrap)
+    // Tutamaç boyutundayken en üstte (tutamacın yerinde); büyürken yay animasyonu aşağı kaydırır.
+    let top = if handle { style::HANDLE_TOP } else { style::TOP };
+    col().key("root").w_full().h_full().items_center().child(el().key("top").h(top).motion(rune::Spring::new(0.45, 0.22))).child(wrap)
 }
 
 // ---------- parçalar ----------
