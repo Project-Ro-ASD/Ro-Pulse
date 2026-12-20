@@ -5,7 +5,7 @@ Name[tr]=Pulse
 Comment=Live island at the top of the screen
 Comment[tr]=Ekranın üstündeki canlı ada
 Exec=/usr/bin/ro-pulse
-Icon=preferences-desktop-notification-bell
+Icon=org.projectro.Pulse
 NoDisplay=true
 Terminal=false
 # KWin, Plasma pencere protokolünü yalnız izinli istemcilere açar (tam ekran algılama, docs/ARCHITECTURE.md §5).

@@ -91,6 +91,7 @@ for part in helpers/weather kcm; do
     DESTDIR=%{buildroot} cmake --install "build/$part"
 done
 install -Dm0644 data/org.projectro.Pulse.desktop %{buildroot}%{_datadir}/applications/org.projectro.Pulse.desktop
+install -Dm0644 data/icons/hicolor/scalable/apps/org.projectro.Pulse.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/org.projectro.Pulse.svg
 install -Dm0644 data/ro-pulse.service %{buildroot}%{_userunitdir}/ro-pulse.service
 install -Dm0644 data/80-ro-pulse.preset %{buildroot}%{_userpresetdir}/80-ro-pulse.preset
 install -Dm0644 kwin/ro-pulse-covered/metadata.json %{buildroot}%{_datadir}/kwin/scripts/ro-pulse-covered/metadata.json
@@ -114,6 +115,7 @@ install -Dm0644 kwin/ro-pulse-covered/contents/code/main.js %{buildroot}%{_datad
 %{_qt6_plugindir}/plasma/kcms/systemsettings/kcm_ro_pulse.so
 %{_datadir}/applications/org.projectro.Pulse.desktop
 %{_datadir}/applications/kcm_ro_pulse.desktop
+%{_datadir}/icons/hicolor/scalable/apps/org.projectro.Pulse.svg
 %{_userunitdir}/ro-pulse.service
 %{_userpresetdir}/80-ro-pulse.preset
 %{_datadir}/kwin/scripts/ro-pulse-covered/

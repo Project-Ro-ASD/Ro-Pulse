@@ -2,7 +2,7 @@
     "KPlugin": {
         "Description": "Live island at the top of the screen",
         "Description[tr]": "Ekranın üstündeki canlı ada",
-        "Icon": "preferences-desktop-notification-bell",
+        "Icon": "org.projectro.Pulse",
         "License": "GPL-3.0-or-later",
         "Name": "Pulse",
         "Name[tr]": "Pulse"
