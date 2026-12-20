@@ -29,13 +29,13 @@ gömülmez.
 ```sh
 cargo build --release                      # yalnız ada
 cargo run -p pulse-ui --release -- --demo  # KDE olmadan örnek olaylarla
-tools/build-rpm 0.1.3 x86_64 out/          # Fedora 44 RPM (gerekirse podman konteynerinde)
+tools/build-rpm 0.1.4 x86_64 out/          # Fedora 44 RPM (gerekirse podman konteynerinde)
 ```
 
 ## Deneme (VM)
 
 ```sh
-sudo dnf install ./ro-pulse-0.1.3-1.fc44.x86_64.rpm
+sudo dnf install ./ro-pulse-0.1.4-1.fc44.x86_64.rpm
 systemctl --user start ro-pulse            # sonraki oturumlarda kendiliğinden başlar
 busctl --user call org.ro.Pulse /org/ro/Pulse org.ro.Pulse OpenPage s music
 tools/measure.sh $(pgrep -x ro-pulse) 10   # bellek ve CPU
