@@ -6,7 +6,7 @@
 %global debug_package %{nil}
 
 Name:           ro-pulse
-Version:        %{?ro_version}%{!?ro_version:0.1.5}
+Version:        %{?ro_version}%{!?ro_version:0.1.6}
 Release:        1%{?dist}
 Summary:        Live island at the top of the screen for Ro-ASD
 # Pulse GPL-3.0-or-later; gömülü Rust kitaplıkları çoğunlukla MIT ya da Apache-2.0 (bkz. vendor/*/LICENSE*).
@@ -121,6 +121,11 @@ install -Dm0644 kwin/ro-pulse-covered/contents/code/main.js %{buildroot}%{_datad
 %{_datadir}/kwin/scripts/ro-pulse-covered/
 
 %changelog
+* Tue Dec 22 2026 minitheguitarist - 0.1.6-1
+- Müzik çubuğu tıklanıp sürüklenerek sarılır; süre bilinmiyorsa bunu yazar.
+- nouveau sürücüsünde harfler CPU'da çizilir (parçalı harfler).
+- ASCII olmayan simge adı adayı çökertmez.
+
 * Tue Dec 22 2026 minitheguitarist - 0.1.5-1
 - Müzik görünümü yeni parçada kısa görünür ve küçülür; parçayı hep göstermek için
   Sistem Ayarları'nda "Müzik çalarken" seçeneği var.
