@@ -17,6 +17,7 @@ fn main() {
             Msg::Event(e) => println!("olay: {e:?}"),
             Msg::Control(c) => println!("denetim: {c:?}"),
             Msg::Theme => println!("tema değişti"),
+            Msg::Output(id) => println!("birincil ekran: {id:?}"),
         }),
     );
     std::thread::sleep(Duration::from_millis(500));

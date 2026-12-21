@@ -13,8 +13,9 @@
 use std::collections::HashMap;
 
 use pulse_core::{Event, Screen};
-use wayland_client::protocol::wl_registry;
+use wayland_client::protocol::{wl_output, wl_registry};
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
+use wayland_protocols_plasma::output_order::v1::client::kde_output_order_v1;
 use wayland_protocols_plasma::plasma_window_management::client::{org_kde_plasma_window, org_kde_plasma_window_management};
 
 use crate::{Msg, Sink};
@@ -45,9 +46,25 @@ struct App {
     /// Son etkin normal pencere. Odak bir panelde, açılır pencerede (Kontrol Merkezi) ya da hiçbir yerde
     /// değilse ekranın durumu ona göre: açılır pencere kapanınca KWin odağı her zaman geri vermiyor.
     last: Option<u32>,
+    /// Ekranlar: genel ad (bütün istemcilerde aynı) → bağlayıcı adı.
+    outputs: HashMap<u32, (wl_output::WlOutput, String)>,
+    /// KWin'in ekran sırası; ilki birincil. `incoming`: `done` gelene kadar toplanan liste.
+    order: Vec<String>,
+    incoming: Vec<String>,
+    output: Option<u32>,
 }
 
 impl App {
+    /// Birincil ekran değiştiyse bildirir. Ekran verilmezse yüzeyin yerini KWin seçer ve ada her gizlenip
+    /// göründüğünde o an etkin ekrana atlar.
+    fn update_output(&mut self) {
+        let first = self.order.iter().find_map(|n| self.outputs.iter().find(|(_, (_, name))| name == n).map(|(id, _)| *id));
+        if self.output != first {
+            self.output = first;
+            (self.sink)(Msg::Output(first));
+        }
+    }
+
     fn update(&mut self) {
         let normal = |w: &Window| w.flags & MINIMIZED == 0 && w.flags & SKIP_TASKBAR == 0;
         let active = if self.showing_desktop {
@@ -112,7 +129,7 @@ pub fn run(sink: Sink, game_apps: Vec<String>) -> Result<(), String> {
     let mut queue = conn.new_event_queue();
     let qh = queue.handle();
     conn.display().get_registry(&qh, ());
-    let mut app = App { sink, game_apps, manager: None, windows: HashMap::new(), screen: None, app: None, showing_desktop: false, last: None };
+    let mut app = App { sink, game_apps, manager: None, windows: HashMap::new(), screen: None, app: None, showing_desktop: false, last: None, outputs: HashMap::new(), order: Vec::new(), incoming: Vec::new(), output: None };
     queue.roundtrip(&mut app).map_err(|e| e.to_string())?;
     if app.manager.is_none() {
         return Err("org_kde_plasma_window_management yok".into());
@@ -124,11 +141,49 @@ pub fn run(sink: Sink, game_apps: Vec<String>) -> Result<(), String> {
 
 impl Dispatch<wl_registry::WlRegistry, ()> for App {
     fn event(app: &mut Self, registry: &wl_registry::WlRegistry, event: wl_registry::Event, _: &(), _: &Connection, qh: &QueueHandle<Self>) {
-        if let wl_registry::Event::Global { name, interface, version } = event {
-            if interface == org_kde_plasma_window_management::OrgKdePlasmaWindowManagement::interface().name {
-                let v = version.min(16);
-                app.manager = Some(registry.bind(name, v, qh, ()));
+        match event {
+            wl_registry::Event::Global { name, interface, version } => {
+                if interface == org_kde_plasma_window_management::OrgKdePlasmaWindowManagement::interface().name {
+                    let v = version.min(16);
+                    app.manager = Some(registry.bind(name, v, qh, ()));
+                } else if interface == wl_output::WlOutput::interface().name && version >= 4 {
+                    // Bağlayıcı adı 4. sürümde geldi.
+                    app.outputs.insert(name, (registry.bind(name, 4, qh, name), String::new()));
+                } else if interface == kde_output_order_v1::KdeOutputOrderV1::interface().name {
+                    registry.bind::<kde_output_order_v1::KdeOutputOrderV1, _, _>(name, 1, qh, ());
+                }
             }
+            wl_registry::Event::GlobalRemove { name } => {
+                if let Some((output, _)) = app.outputs.remove(&name) {
+                    output.release();
+                    app.update_output();
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<wl_output::WlOutput, u32> for App {
+    fn event(app: &mut Self, _: &wl_output::WlOutput, event: wl_output::Event, id: &u32, _: &Connection, _: &QueueHandle<Self>) {
+        if let wl_output::Event::Name { name } = event {
+            if let Some(o) = app.outputs.get_mut(id) {
+                o.1 = name;
+                app.update_output();
+            }
+        }
+    }
+}
+
+impl Dispatch<kde_output_order_v1::KdeOutputOrderV1, ()> for App {
+    fn event(app: &mut Self, _: &kde_output_order_v1::KdeOutputOrderV1, event: kde_output_order_v1::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        match event {
+            kde_output_order_v1::Event::Output { output_name } => app.incoming.push(output_name),
+            kde_output_order_v1::Event::Done => {
+                app.order = std::mem::take(&mut app.incoming);
+                app.update_output();
+            }
+            _ => {}
         }
     }
 }

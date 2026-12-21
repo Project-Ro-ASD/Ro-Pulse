@@ -213,6 +213,18 @@ impl Ui {
                 Control::DismissPopup => self.pulse.dismiss_popup(),
             },
             Msg::Theme => crate::style::refresh_system_accent(),
+            // Ekran yokken son hedef kalır; ekran gelince yeni kimliğiyle bildirilir.
+            Msg::Output(None) => {}
+            Msg::Output(Some(id)) => {
+                let target = rune::DisplayTarget::Native(rune::NativeDisplayId::Wayland(id));
+                if let Some(me) = &self.me {
+                    me.set_display(target.clone());
+                }
+                if let Some(hot) = &self.hot {
+                    hot.set_display(target);
+                }
+                self.surface_lost(Duration::from_millis(500));
+            }
         }
         self.after();
     }

@@ -44,6 +44,10 @@
       <label>Island when there is nothing to show: show, hide</label>
       <default>show</default>
     </entry>
+    <entry name="MusicView" type="String">
+      <label>Island while there is music, playing or paused: brief, always</label>
+      <default>brief</default>
+    </entry>
     <entry name="Fullscreen" type="String">
       <label>Island while the active window covers the screen: show, peek, never</label>
       <default>peek</default>

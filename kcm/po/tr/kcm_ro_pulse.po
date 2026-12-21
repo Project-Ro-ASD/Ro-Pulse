@@ -442,3 +442,15 @@ msgstr "Yalnız Kontrol Merkezi ve balonlar"
 msgctxt "@item:inlistbox volume indicator"
 msgid "Plasma's indicator only"
 msgstr "Yalnız Plasma göstergesi"
+
+msgctxt "@label:listbox"
+msgid "While music plays:"
+msgstr "Müzik çalarken:"
+
+msgctxt "@item:inlistbox island while music plays"
+msgid "Show briefly on a new track"
+msgstr "Yeni parçada kısa göster"
+
+msgctxt "@item:inlistbox island while music plays"
+msgid "Keep the track visible"
+msgstr "Parçayı hep göster"

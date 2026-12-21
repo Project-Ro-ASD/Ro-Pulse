@@ -230,6 +230,17 @@ KCM.SimpleKCM {
         }
 
         ChoiceCombo {
+            Kirigami.FormData.label: i18nc("@label:listbox", "While music plays:")
+            settingName: "MusicView"
+            current: kcm.settings.musicView
+            choices: [
+                { value: "brief", text: i18nc("@item:inlistbox island while music plays", "Show briefly on a new track") },
+                { value: "always", text: i18nc("@item:inlistbox island while music plays", "Keep the track visible") }
+            ]
+            onPicked: value => kcm.settings.musicView = value
+        }
+
+        ChoiceCombo {
             Kirigami.FormData.label: i18nc("@label:listbox", "Over full-screen windows:")
             settingName: "Fullscreen"
             current: kcm.settings.fullscreen

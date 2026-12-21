@@ -30,6 +30,8 @@ pub enum Msg {
     Control(Control),
     /// Sistemin vurgu rengi ya da renk şeması değişti.
     Theme,
+    /// Birincil ekran (Wayland `wl_output` genel adı) belli oldu ya da değişti; `None`: ekran yok.
+    Output(Option<u32>),
 }
 
 /// `org.ro.Pulse` D-Bus servisinden gelen istekler.
