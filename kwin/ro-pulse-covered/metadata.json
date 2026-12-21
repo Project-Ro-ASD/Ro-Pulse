@@ -6,7 +6,7 @@
         "Description": "Tells Ro Pulse when the active window covers the screen. Only needed if the Plasma window protocol is unavailable.",
         "Description[tr]": "Etkin pencere ekranı kapladığında Ro Pulse'a bildirir. Yalnız Plasma pencere protokolü kullanılamıyorsa gerekir.",
         "License": "GPL-3.0-or-later",
-        "Version": "0.1.4",
+        "Version": "0.1.5",
         "EnabledByDefault": false
     },
     "X-Plasma-API": "javascript",
