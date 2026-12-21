@@ -9,14 +9,16 @@
 
 use std::sync::Arc;
 
-use pulse_core::{Config, Event};
+use pulse_core::{Config, Event, Output, Rect};
 
+mod areas;
 mod bluetooth;
 mod clipboard;
 mod control;
 mod mpris;
 mod notifications;
 mod osd;
+pub mod place;
 pub mod plasma_osd;
 pub mod state;
 mod theme;
@@ -30,8 +32,10 @@ pub enum Msg {
     Control(Control),
     /// Sistemin vurgu rengi ya da renk şeması değişti.
     Theme,
-    /// Birincil ekran (Wayland `wl_output` genel adı) belli oldu ya da değişti; `None`: ekran yok.
-    Output(Option<u32>),
+    /// Takılı ekranlar belli oldu ya da değişti; ilki birincil. Boş: ekran yok.
+    Outputs(Vec<Output>),
+    /// Ekranların panellerden kalan alanı (bağlayıcı adı, masaüstü koordinatı).
+    Areas(Vec<(String, Rect)>),
 }
 
 /// `org.ro.Pulse` D-Bus servisinden gelen istekler.
@@ -68,6 +72,8 @@ pub enum Command {
     ClearClipboard,
     /// Hava verisi iste (önbellek tazeyse önbellekten).
     FetchWeather,
+    /// Adları verilen ekranların kullanılabilir alanını iste.
+    QueryAreas(Vec<String>),
 }
 
 pub type Sink = Arc<dyn Fn(Msg) + Send + Sync>;
@@ -204,6 +210,10 @@ async fn run_dbus(ex: Arc<async_executor::Executor<'static>>, modules: pulse_cor
             Command::InvokeAction(..) | Command::CloseNotification(_) | Command::SetDoNotDisturb(_) => notif_tx.try_send(cmd),
             Command::SetClipboard(_) | Command::ClearClipboard => clip_tx.try_send(cmd),
             Command::FetchWeather => weather_tx.try_send(cmd),
+            Command::QueryAreas(names) => {
+                ex.spawn(areas::query(session.clone(), sink.clone(), names)).detach();
+                Ok(())
+            }
         };
     }
 }

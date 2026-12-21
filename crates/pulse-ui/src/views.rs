@@ -3,7 +3,7 @@
 
 use std::time::Instant;
 
-use pulse_core::{Art, Page, View};
+use pulse_core::{Art, Edge, Page, Position, View};
 use pulse_sources::Command;
 use rune::tok::type_;
 use rune::{Color, Cx, El, SurfaceFit, col, el, row, text};
@@ -21,31 +21,29 @@ const RING: rune::TextStyle = rune::TextStyle::new(20.0, 600.0);
 /// ekolayzır hareket etmez: çalarken vurgu renginde, duraklatılmışken soluk.
 const EQ: [f32; 4] = [0.45, 0.9, 0.6, 1.0];
 
-pub fn view(s: &Ui, _cx: &mut Cx<Ui>) -> El {
+/// Adanın kendisi: zemin, köşeler, içerik. Tıklama ve sürükleme `view`'da eklenir.
+fn island(s: &Ui, p: &Palette, v: View, handle: bool) -> El {
     let c = &s.pulse.config;
-    let p = Palette::new(c);
-    let v = s.pulse.view();
-    let handle = s.handle_shape();
     let content = match v {
         _ if handle => el(),
-        View::Idle => idle(s, &p),
-        View::Intro => intro(s, &p),
-        View::Music => music_compact(s, &p),
-        View::Timer => timer_compact(s, &p),
-        View::Volume => level(s, &p, if s.pulse.volume == 0 { "mute" } else { "vol" }, s.pulse.volume),
-        View::VolumeMusic => volume_music(s, &p),
-        View::Brightness => level(s, &p, "sun", s.pulse.brightness),
-        View::KeyboardBrightness => level(s, &p, "kbdlight", s.pulse.keyboard_brightness),
-        View::Microphone => microphone(s, &p),
-        View::KeyboardLayout => line(s, &p, "kbd", &s.pulse.layout, None),
-        View::OsdText => line(s, &p, "info", &s.pulse.osd_text.1, None),
-        View::Clipboard => clipboard_flash(s, &p),
-        View::Device => device(s, &p),
-        View::Notification => notification_card(s, &p),
-        View::Open(page) => open(s, &p, page),
+        View::Idle => idle(s, p),
+        View::Intro => intro(s, p),
+        View::Music => music_compact(s, p),
+        View::Timer => timer_compact(s, p),
+        View::Volume => level(s, p, if s.pulse.volume == 0 { "mute" } else { "vol" }, s.pulse.volume),
+        View::VolumeMusic => volume_music(s, p),
+        View::Brightness => level(s, p, "sun", s.pulse.brightness),
+        View::KeyboardBrightness => level(s, p, "kbdlight", s.pulse.keyboard_brightness),
+        View::Microphone => microphone(s, p),
+        View::KeyboardLayout => line(s, p, "kbd", &s.pulse.layout, None),
+        View::OsdText => line(s, p, "info", &s.pulse.osd_text.1, None),
+        View::Clipboard => clipboard_flash(s, p),
+        View::Device => device(s, p),
+        View::Notification => notification_card(s, p),
+        View::Open(page) => open(s, p, page),
     };
 
-    let mut island = col().key("island").fill(p.bg).hit().on_press(|s: &mut Ui| s.press_island());
+    let mut island = col().key("island").fill(p.bg);
     let size = if handle { Some(style::HANDLE) } else { style::compact_size(v) };
     island = match size {
         Some((w, h)) => {
@@ -71,32 +69,75 @@ pub fn view(s: &Ui, _cx: &mut Cx<Ui>) -> El {
             );
         }
     }
-    island = island.child(content.key(format!("{v:?}")));
+    island.child(content.key(format!("{v:?}")))
+}
 
-    let mut wrap = el().key("wrap").child(island);
+/// Sürüklenirken imleci izleyen görüntü.
+pub fn face(s: &Ui) -> El {
+    island(s, &Palette::new(&s.pulse.config), s.pulse.view(), false)
+}
+
+pub fn view(s: &Ui, _cx: &mut Cx<Ui>) -> El {
+    let c = &s.pulse.config;
+    let p = Palette::new(c);
+    let v = s.pulse.view();
+    let handle = s.handle_shape();
+    let (w, _) = if handle { style::HANDLE } else { style::compact_size(v).unwrap_or((XW, 0.0)) };
+    // Ada yüzeyde ekrandaki yerine göre durur: uçlarda yüzeyin ucuna yaslanır, ekrandan taşmaz.
+    let pad = s.pad(w);
+    let sw = crate::surface_size(c).0;
+
+    // Üstüne gelince açılan adada imleç çoğu zaman bir düğmenin üstüne düşer: düğmeden başlayan çekme de adayı
+    // taşır. Bir öğe tek ekseni üstlenebildiği için yatayı ada, dikeyi sarmalayıcısı alır.
+    let island = island(s, &p, v, handle)
+        .hit()
+        .click_slop(crate::drag::THRESHOLD)
+        .drag_threshold(crate::drag::THRESHOLD)
+        .claims_drag_axis(true)
+        .on_press(|s: &mut Ui| s.press_island())
+        .on_drag(|s: &mut Ui, d, _| s.drag(d));
+    let mut wrap = el()
+        .key("wrap")
+        .drag_threshold(crate::drag::THRESHOLD)
+        .claims_drag_axis(false)
+        .on_drag(|s: &mut Ui, d, _| s.drag(d))
+        .child(island);
     if s.pulse.bubble() && !handle {
-        let (w, _) = style::compact_size(View::Music).unwrap_or((208.0, 36.0));
-        wrap = wrap.child(bubble(s, &p).absolute(w + 8.0, 0.0));
+        let (bw, _) = style::BUBBLE;
+        let x = if pad + w + 8.0 + bw > sw { -bw - 8.0 } else { w + 8.0 };
+        wrap = wrap.child(bubble(s, &p).absolute(x, 0.0));
     }
-    // Tutamaç boyutundayken en üstte (tutamacın yerinde); büyürken yay animasyonu aşağı kaydırır.
+    // Tutamaç boyutundayken kenarın dibinde (tutamacın yerinde); büyürken yay animasyonu içeri kaydırır.
     let top = if handle { style::HANDLE_TOP } else { style::TOP };
-    // İmleç bölgesi: adanın üstündeki ince şerit de adaya sayılır. Ada bardan açılınca imleç en üstte kalır;
+    // İmleç bölgesi: adayla kenar arasındaki ince şerit de adaya sayılır. Ada bardan açılınca imleç kenarda kalır;
     // şerit sayılmasaydı ada "imleç dışarıda" diye kapanıp bar yeniden açılır, durmadan döngüye girerdi.
     //
-    // Açıkken bölge yanlardan ve alttan görünmez bir payla büyür: payın içindeki imleç adayı açık tutar ve
+    // Açıkken bölge yanlardan ve içeriye doğru görünmez bir payla büyür: payın içindeki imleç adayı açık tutar ve
     // tıklamalar adayı kapatmaz; dışarı tıklama yakalayıcısı bu bölgeyi delik olarak alır (Ui::set_area).
     let margin = if s.pulse.is_open() && !handle { crate::ui::MARGIN } else { 0.0 };
     let area = col()
         .key("hover-area")
-        .items_center()
-        .px(margin)
-        .pb(margin)
+        .pl(margin.min(pad))
+        .pr(margin.min(sw - pad - w))
         .hit()
         .on_hover_change(|s: &mut Ui, over, _| s.hover(over))
-        .on_layout(|s: &mut Ui, r| s.set_area(r))
-        .child(el().key("top").w_full().h(top).motion(rune::Spring::new(0.45, 0.22)))
-        .child(wrap);
-    col().key("root").w_full().h_full().items_center().child(area)
+        .on_layout(|s: &mut Ui, r| s.set_area(r));
+    let gap = el().key("top").w_full().h(top).motion(rune::Spring::new(0.45, 0.22));
+    // Hizalama, büyürken sabit kalan yere göre: solda sol kenar, sağda sağ kenar, diğerlerinde adanın ortası.
+    let (ml, mr) = (margin.min(pad), margin.min(sw - pad - w));
+    let (before, after) = (pad - ml, sw - pad - w - mr);
+    let root = col().key("root").w_full().h_full().opacity(if s.hidden { 0.0 } else { 1.0 });
+    let root = match c.position {
+        Position::Left => root.items_start().pl(before),
+        Position::Right => root.items_end().pr(after),
+        Position::Center | Position::Free => root.items_center().pl((before - after).max(0.0)).pr((after - before).max(0.0)),
+    };
+    // Alt kenarda ada yukarı doğru büyür.
+    if c.edge == Edge::Bottom {
+        root.justify_end().child(area.pt(margin).child(wrap).child(gap))
+    } else {
+        root.child(area.pb(margin).child(gap).child(wrap))
+    }
 }
 
 // ---------- parçalar ----------
@@ -285,8 +326,8 @@ fn bubble(s: &Ui, p: &Palette) -> El {
     let left = s.pulse.timer.as_ref().map(|t| t.remaining(Instant::now()).as_secs()).unwrap_or(0);
     row()
         .key("bubble")
-        .h(36.0)
-        .px(12.0)
+        .size(style::BUBBLE.0, style::BUBBLE.1)
+        .justify_center()
         .gap(6.0)
         .items_center()
         .radius(18.0)

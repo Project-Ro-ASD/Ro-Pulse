@@ -24,7 +24,10 @@ değil, aşağıdaki dizgelerle saklanır. Mantıksal değerler `true` / `false`
 | `AlbumArt` | `off`, `blur`, `vivid` | `blur` | Müzik çalarken albüm kapağının adanın arkasına yayılması |
 | `Shape` | `pill`, `soft` | `pill` | Köşeler: hap ya da yumuşak |
 | `Size` | `s`, `m`, `l` | `m` | Boyut (0,875 / 1 / 1,125 kat) |
-| `Position` | `left`, `center`, `right` | `center` | Ekrandaki konum: sol üst, üst orta, sağ üst |
+| `Position` | `left`, `center`, `right`, `free` | `center` | Kenar boyunca konum: sol, orta, sağ. Sol ve sağda ada ekranın ucundan 12 px içeridedir ve içeri doğru büyür. `free`: sürüklenerek bırakılan yer (`PositionX`) |
+| `Edge` | `top`, `bottom` | `top` | Adanın durduğu kenar. Altta ada yukarı doğru açılır ve panelin üstünde durur |
+| `PositionX` | 0–1 | `0.5` | `Position=free` iken adanın ortası, ekranın kullanılabilir genişliğinin kesri olarak |
+| `Output` | bağlayıcı adı (`HDMI-A-1`) ya da boş | boş | Adanın ekranı. Boşsa birincil ekran. Ekran takılı değilse ada birincilde durur, takılınca geri döner |
 | `Idle` | `show`, `hide` | `show` | Gösterilecek bir şey yokken ada |
 | `MusicView` | `brief`, `always` | `brief` | Müzik varken (çalıyor ya da duraklatılmış) ada: yeni parçada kısa göster ve küçül, ya da parçayı hep göster |
 | `Fullscreen` | `show`, `peek`, `never` | `peek` | Etkin pencere ekranı kaplarken: hep göster, olayda kısa göster, hiç gösterme |
@@ -33,6 +36,14 @@ değil, aşağıdaki dizgelerle saklanır. Mantıksal değerler `true` / `false`
 | `Animation` | `spring`, `smooth`, `off` | `spring` | Animasyon: yaylı, yumuşak, kapalı |
 | `EventDuration` | `s`, `m`, `l` | `m` | Anlık olayların ekranda kalma süresi (0,6 / 1 / 1,6 kat) |
 | `VolumeMusicControls` | `true`, `false` | `true` | Müzik çalarken ses göstergesinde parça denetimleri |
+
+### Sürükleme
+
+Ada basılı tutulup 8 px'ten fazla çekilince imleci izler; daha kısa hareket tıklamadır. Açık ada da (düğmelerinin
+üstünden bile) çekilebilir, küçülüp imlece takılır. Bırakınca imlecin olduğu ekranın üst ya da alt kenarından yakın
+olanına oturur; sola, ortaya ve sağa 28 px kala oraya çekilir. Pulse yalnız `Position`, `Edge`, `PositionX` ve
+`Output` anahtarlarını yazar (`kwriteconfig6 --notify`). Tam ekranda, oyunda ve bildirim kartı görünürken
+sürüklenmez.
 
 ## `[Placement]`
 
@@ -63,8 +74,8 @@ Kapalı modül hiçbir sinyale abone olmaz, sekmesi görünmez. Hepsinin varsay�
 
 Her hazır ayar önce bütün anahtarları varsayılana döndürür, sonra yalnız tablodaki farkları uygular
 (`preset()` ve `PRESETS`, `config.rs`; ayar sayfasında aynı tablo `kcm/ropulse.cpp` içinde). Ayar sayfası, o anki
-değerler bir hazır ayarla birebir aynıysa o düğmeyi seçili gösterir. Hazır ayarlar `Enabled` ve `[Placement]`
-anahtarlarına dokunmaz.
+değerler bir hazır ayarla birebir aynıysa o düğmeyi seçili gösterir. Hazır ayarlar `Enabled`, `Output`,
+`PositionX` ve `[Placement]` anahtarlarına dokunmaz.
 
 | Ad | Sayfadaki adı | Varsayılandan farkı |
 |---|---|---|

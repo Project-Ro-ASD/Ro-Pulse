@@ -618,6 +618,7 @@ dependencies = [
  "serde_json",
  "ureq",
  "wayland-client",
+ "wayland-protocols",
  "wayland-protocols-plasma",
  "zbus",
 ]

@@ -5,10 +5,11 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use pulse_core::{Animation, Config, Expand, Page, Pulse, View};
+use pulse_core::{Animation, Config, Edge, Expand, Output, Page, Pulse, Rect, Spot, View, dock};
 use pulse_sources::{Command, Control, Msg, Sources};
 use rune::{Color, Cx, El, Image, ImageCache, OverlayHandle, col, el};
 
+use crate::drag::{Carry, Ghost};
 use crate::sched::Sched;
 
 /// Önceden yüklenen simgeler (freedesktop adı → yedek adlar).
@@ -41,20 +42,37 @@ pub const ICONS: &[(&str, &[&str])] = &[
 /// Üstüne gelince kısa bir beklemeyle ya da tıklayınca ada bu bardan büyüyerek açılır.
 pub struct Hot {
     pub main: OverlayHandle<Ui>,
+    pub place: HotPlace,
 }
 
-pub fn hot_view(_: &Hot, _: &mut Cx<Hot>) -> El {
+/// Tutamağın kendi yüzeyindeki yeri: adanın durduğu yerle aynı hizada.
+#[derive(Clone, Copy, PartialEq)]
+pub struct HotPlace {
+    pad: f32,
+    bottom: bool,
+}
+
+impl HotPlace {
+    pub fn new(c: &Config, width: Option<f32>) -> Self {
+        let pad = Spot::of(c).pad(width, crate::style::HANDLE_SURFACE.0, crate::style::HANDLE.0);
+        HotPlace { pad, bottom: c.edge == Edge::Bottom }
+    }
+}
+
+pub fn hot_view(s: &Hot, _: &mut Cx<Hot>) -> El {
     let (w, h) = crate::style::HANDLE;
-    col()
+    let gap = el().h(crate::style::HANDLE_TOP);
+    let bar = el().key("handle").w(w).h(h).radius(h / 2.0).fill(Color::BLACK).border(1.0, Color::WHITE.alpha(0.22));
+    let root = col()
         .key("hot")
         .w_full()
         .h_full()
-        .items_center()
+        .items_start()
+        .pl(s.place.pad)
         .hit()
         .on_hover_change(|h: &mut Hot, over, _| h.main.update(move |s, _| s.hot_hover(over)))
-        .on_press(|h: &mut Hot| h.main.update(|s, _| s.hot_press()))
-        .child(el().h(crate::style::HANDLE_TOP))
-        .child(el().key("handle").w(w).h(h).radius(h / 2.0).fill(Color::BLACK).border(1.0, Color::WHITE.alpha(0.22)))
+        .on_press(|h: &mut Hot| h.main.update(|s, _| s.hot_press()));
+    if s.place.bottom { root.justify_end().child(bar).child(gap) } else { root.child(gap).child(bar) }
 }
 
 /// Tutamağın üstünde bekleme süresi (yanlışlıkla açılmasın; tutamaç zaten açık bir hedef).
@@ -72,7 +90,7 @@ pub const MARGIN: f32 = 50.0;
 pub struct Ui {
     pub pulse: Pulse,
     pub sources: Option<Sources>,
-    me: Option<OverlayHandle<Ui>>,
+    pub me: Option<OverlayHandle<Ui>>,
     sched: Option<Sched>,
     pub cache: Option<ImageCache>,
     pub icons: HashMap<&'static str, Image>,
@@ -107,6 +125,18 @@ pub struct Ui {
     closed_at: Option<Instant>,
     /// Ekran gidip geldiğinde yüzeyi yeniden açma anı (bkz. surface_lost).
     reshow_at: Option<Instant>,
+    /// Takılı ekranlar (ilki birincil) ve panellerden kalan alanları.
+    pub outputs: Vec<Output>,
+    areas: HashMap<String, Rect>,
+    /// Yüzeylerin bağlandığı ekran.
+    display: Option<u32>,
+    pub ghost: Option<OverlayHandle<Ghost>>,
+    /// Sürüklenen ada (bkz. drag.rs); `hidden`: asıl yüzey bu sırada boş çizilir.
+    pub carry: Option<Carry>,
+    pub hidden: bool,
+    pub pressed: bool,
+    /// Sürüklenen adanın yerine oturduğu an.
+    pub landed_at: Option<Instant>,
 }
 
 impl Ui {
@@ -139,13 +169,22 @@ impl Ui {
             retreat_until: None,
             closed_at: None,
             reshow_at: None,
+            outputs: Vec::new(),
+            areas: HashMap::new(),
+            display: None,
+            ghost: None,
+            carry: None,
+            hidden: false,
+            pressed: false,
+            landed_at: None,
         }
     }
 
-    pub fn attach(&mut self, me: OverlayHandle<Ui>, hot: OverlayHandle<Hot>, sources: Sources) {
+    pub fn attach(&mut self, me: OverlayHandle<Ui>, hot: OverlayHandle<Hot>, ghost: OverlayHandle<Ghost>, sources: Sources) {
         self.sched = Some(Sched::start(me.clone()));
         self.me = Some(me);
         self.hot = Some(hot);
+        self.ghost = Some(ghost);
         self.sources = Some(sources);
         self.after();
     }
@@ -214,16 +253,19 @@ impl Ui {
             },
             Msg::Theme => crate::style::refresh_system_accent(),
             // Ekran yokken son hedef kalır; ekran gelince yeni kimliğiyle bildirilir.
-            Msg::Output(None) => {}
-            Msg::Output(Some(id)) => {
-                let target = rune::DisplayTarget::Native(rune::NativeDisplayId::Wayland(id));
-                if let Some(me) = &self.me {
-                    me.set_display(target.clone());
+            Msg::Outputs(all) => {
+                self.carry_abort();
+                if !all.is_empty() {
+                    self.outputs = all;
+                    self.query_areas();
+                    self.place();
                 }
-                if let Some(hot) = &self.hot {
-                    hot.set_display(target);
+            }
+            Msg::Areas(all) => {
+                self.areas = all.into_iter().collect();
+                if self.carry.is_none() {
+                    self.place();
                 }
-                self.surface_lost(Duration::from_millis(500));
             }
         }
         self.after();
@@ -256,13 +298,9 @@ impl Ui {
             std::process::exit(0);
         }
         let restart = config.modules != self.pulse.config.modules || config.game_apps != self.pulse.config.game_apps;
-        let geometry = config.position != self.pulse.config.position || config.size != self.pulse.config.size;
         self.pulse.set_config(config);
-        if geometry {
-            if let Some(me) = &self.me {
-                crate::place(me, &self.pulse.config);
-            }
-        }
+        self.carry_abort();
+        self.place();
         if restart {
             // Modül kümesi değişti: kaynaklar yalnız açık modüller için başlatıldığından yeniden başla. Biraz
             // bekle: D-Bus'taki Reload çağrısı yanıtını ve PlacementChanged sinyalini göndermiş olsun.
@@ -273,7 +311,78 @@ impl Ui {
         }
     }
 
+    // ---------- yer ----------
+
+    /// Adanın ekranı: ayardaki takılıysa o, değilse birincil.
+    pub fn output(&self) -> Option<&Output> {
+        dock::pick(&self.outputs, &self.pulse.config.output)
+    }
+
+    /// Ekranın panellerden kalan alanı; bilinmiyorsa tamamı.
+    pub fn area_of(&self, out: &Output) -> Rect {
+        self.areas.get(&out.name).and_then(|a| a.intersect(&out.rect)).unwrap_or(out.rect)
+    }
+
+    pub fn area_of_output(&self) -> Option<Rect> {
+        self.output().map(|o| self.area_of(o))
+    }
+
+    /// `w` genişliğindeki adanın yüzeydeki sol kenarı.
+    pub fn pad(&self, w: f32) -> f32 {
+        let c = &self.pulse.config;
+        Spot::of(c).pad(self.area_of_output().map(|a| a.w), crate::surface_size(c).0, w)
+    }
+
+    /// Yüzeyleri ayardaki yere koyar.
+    pub fn place(&mut self) {
+        let c = &self.pulse.config;
+        let width = self.area_of_output().map(|a| a.w);
+        let id = self.output().map(|o| o.id);
+        let moved = id.is_some() && id != self.display;
+        let target = id.filter(|_| moved).map(|id| rune::DisplayTarget::Native(rune::NativeDisplayId::Wayland(id)));
+        if let Some(me) = &self.me {
+            let size = crate::surface_size(c);
+            let (edge, align, inset) = crate::anchor(c, width, size.0);
+            me.set_edge(edge);
+            me.set_align(align, inset);
+            me.resize(size);
+            if let Some(t) = &target {
+                me.set_display(t.clone());
+            }
+        }
+        if let Some(hot) = &self.hot {
+            let (edge, align, inset) = crate::anchor(c, width, crate::style::HANDLE_SURFACE.0);
+            hot.set_edge(edge);
+            hot.set_align(align, inset);
+            if let Some(t) = target {
+                hot.set_display(t);
+            }
+            let place = HotPlace::new(c, width);
+            hot.update_if(move |h, _| std::mem::replace(&mut h.place, place) != place);
+        }
+        if moved {
+            self.display = id;
+            self.surface_lost(Duration::from_millis(500));
+        }
+    }
+
+    /// Sürüklenen görüntü için adanın o anki hali.
+    pub fn face(&self) -> Ui {
+        let mut ui = Ui::new(self.pulse.config.clone());
+        ui.pulse = self.pulse.clone();
+        ui.icons = self.icons.clone();
+        ui.art = self.art.clone();
+        ui
+    }
+
     // ---------- kullanıcı ----------
+
+    /// Basılıyken üstüne gelme zamanlayıcıları çalışmaz.
+    pub fn hold_open(&mut self) {
+        self.hover_open_at = None;
+        self.hover_close_at = None;
+        self.after();
+    }
 
     pub fn open(&mut self, page: Option<Page>) {
         self.hover_open_at = None;
@@ -303,6 +412,10 @@ impl Ui {
 
     pub fn hover(&mut self, over: bool) {
         let now = Instant::now();
+        // Bırakılan ada imlecin altına gelir; hemen açılmasın, imleç yeniden gelince açılır.
+        if self.carry.is_some() || (over && self.just_landed(now)) {
+            return;
+        }
         self.pulse.hold(over, now);
         if over {
             self.hover_close_at = None;
@@ -319,6 +432,11 @@ impl Ui {
         self.after();
     }
 
+    fn just_landed(&self, now: Instant) -> bool {
+        // Tutamağa küçülme (RETREAT) de bu sürenin içinde kalır.
+        self.landed_at.is_some_and(|t| now.duration_since(t) < Duration::from_millis(900))
+    }
+
     /// Ada tutamaç boyutunda mı çiziliyor (büyüme ya da küçülme anı).
     pub fn handle_shape(&self) -> bool {
         self.emerge_until.is_some() || self.retreat_until.is_some()
@@ -332,7 +450,7 @@ impl Ui {
         if self.hot_shown {
             self.hot_until = (!over).then(|| now + self.handle_linger());
         }
-        let just_closed = self.closed_at.is_some_and(|t| now.duration_since(t) < Duration::from_millis(900));
+        let just_closed = self.closed_at.is_some_and(|t| now.duration_since(t) < Duration::from_millis(900)) || self.just_landed(now);
         self.hot_open_at = (over && !just_closed && self.pulse.hot_zone()).then(|| now + HOT_DWELL);
         self.after();
     }
@@ -364,6 +482,7 @@ impl Ui {
     pub fn tick(&mut self) {
         let now = Instant::now();
         self.pulse.tick(now);
+        self.carry_tick(now);
         if self.reshow_at.is_some_and(|t| t <= now) {
             self.reshow_at = None;
             self.reshow();
@@ -373,7 +492,7 @@ impl Ui {
         }
         if self.retreat_until.is_some_and(|t| t <= now) {
             self.retreat_until = None;
-            if !self.pulse.visible() {
+            if !self.pulse.visible() && self.carry.is_none() {
                 if let Some(me) = &self.me {
                     me.hide();
                 }
@@ -442,7 +561,9 @@ impl Ui {
     /// Her değişiklikten sonra: görünürlük, istekler, bir sonraki uyanma.
     pub fn after(&mut self) {
         let now = Instant::now();
-        let visible = self.pulse.visible();
+        self.carry_check();
+        let carried = self.carry.is_some();
+        let visible = self.pulse.visible() || carried;
         let animate = self.pulse.config.animation != Animation::Off;
         if let Some(me) = &self.me {
             if visible {
@@ -510,6 +631,7 @@ impl Ui {
         add(self.emerge_until);
         add(self.retreat_until);
         add(self.reshow_at);
+        add(self.carry_deadline(now));
         add(self.taken.as_ref().map(|(_, t)| *t));
         // Açık müzik sayfasında ilerleme çubuğu saniyede bir.
         if visible && self.pulse.view() == View::Open(Page::Music) && self.pulse.playing() {

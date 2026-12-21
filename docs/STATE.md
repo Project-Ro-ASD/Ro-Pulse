@@ -37,7 +37,7 @@ sinyal gelmez. Alıcı konumu ve kalan süreyi kendisi ilerletir (aşağıda).
 | `Timer` | `a{sv}` | Zamanlayıcı yoksa boş. `total_ms` t, `remaining_ms` t, `running` b |
 | `Notifications` | `a{sv}` | `unread` u, `dnd` b, `popup` a{sv}: gösterilen kart varsa `app` s, `icon` s, `urgency` s (`low`, `normal`, `critical`), yoksa boş |
 | `Device` | `a{sv}` | Son bağlanan Bluetooth cihazı, yoksa boş. `name` s, `kind` s (`headphones`, `speaker`, `other`), `battery` i (bilinmiyorsa -1) |
-| `Style` | `a{ss}` | `ro-pulserc` görünümü: `surface`, `accent`, `shape`, `size`, `position`, `art`, `animation` (değerler `docs/CONFIG.md`) |
+| `Style` | `a{ss}` | `ro-pulserc` görünümü: `surface`, `accent`, `shape`, `size`, `position`, `art`, `animation` (değerler `docs/CONFIG.md`; sürüklenen adada `position` en yakın `left`/`center`/`right` olur) |
 
 `View` sırası Pulse'unkiyle aynı: anlık olay (ses, bildirim…) varsa o, yoksa açık ada, yoksa `Music`, `Timer`
 ya da `Idle`. `Intro`, müzik başlarken ya da parça değişince kısa süre gösterilen kapak + parça görünümüdür.

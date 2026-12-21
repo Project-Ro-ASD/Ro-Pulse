@@ -81,6 +81,13 @@ karar verir; arayüz yalnız çizer. Böylece kaynaklar ve arayüz ayrı ayrı t
 - **Neden bu depoda:** Ro-KDE-KWin ve Ro-KDE-Plasma-Workspace, KDE kaynağını Ro yamalarıyla yeniden derleyen
   depolardır. Bu parça bir yama değil, yeni koddur.
 
+### Sürükleme
+
+Katman yüzeyi yerini ve imlecin masaüstündeki konumunu bilmez. Basılan ada yüzeyi yerinde kalır (KWin düğme
+basılıyken hareketi, imleç başka ekrana geçse de ona yollar); görünen, tıklama almayan ikinci bir yüzeydir ve kenar
+boşluğuyla taşınır (`crates/pulse-ui/src/drag.rs`). Hesaplar `pulse-core/src/dock.rs`'te. Panellerden kalan alan
+plasmashell'in `StrutManager`'ından, ekranların adı ve yeri `wl_output` ile `xdg_output`'tan gelir.
+
 ### Ekranı kaplayan pencere (kararlar 2026-12-18/19, VM testlerinden sonra)
 
 - **Tutamaç:** ada gizliyken üst ortada minik siyah bir bar durur (ayrı, 120 × 14 pt katman yüzeyi). Üstüne

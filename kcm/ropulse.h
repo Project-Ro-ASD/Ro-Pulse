@@ -8,6 +8,8 @@
 
 #include <KQuickManagedConfigModule>
 
+#include <KConfigWatcher>
+
 #include <QPointer>
 #include <QProcess>
 #include <QVariantList>
@@ -58,6 +60,8 @@ public:
 
     // Defaults plus the preset's differences, same as preset() in pulse-core's config.rs.
     Q_INVOKABLE void applyPreset(const QString &name);
+    // Back to the top center of the primary screen.
+    Q_INVOKABLE void resetPosition();
     Q_INVOKABLE void searchPlaces(const QString &text);
     Q_INVOKABLE void clearSearch();
 
@@ -78,6 +82,7 @@ private:
     void setSearchResult(SearchState state, const QVariantList &places = {});
 
     RoPulseData *const m_data;
+    KConfigWatcher::Ptr m_watcher;
     QString m_currentPreset;
     QString m_weatherSource;
     QString m_savedWeatherSource;

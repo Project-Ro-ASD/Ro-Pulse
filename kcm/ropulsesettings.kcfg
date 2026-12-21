@@ -37,8 +37,20 @@
       <default>m</default>
     </entry>
     <entry name="Position" type="String">
-      <label>Island position at the top of the screen: left, center, right</label>
+      <label>Island position along the edge: left, center, right, free (dragged there, see PositionX)</label>
       <default>center</default>
+    </entry>
+    <entry name="Edge" type="String">
+      <label>Screen edge the island sits on: top, bottom</label>
+      <default>top</default>
+    </entry>
+    <entry name="PositionX" type="Double">
+      <label>Center of the island as a fraction of the screen width, when Position is free</label>
+      <default>0.5</default>
+    </entry>
+    <entry name="Output" type="String">
+      <label>Connector name of the screen the island is on; empty: the primary screen</label>
+      <default></default>
     </entry>
     <entry name="Idle" type="String">
       <label>Island when there is nothing to show: show, hide</label>

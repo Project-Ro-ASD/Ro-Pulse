@@ -39,7 +39,14 @@ choice!(
 );
 choice!(Shape { Pill = "pill", Soft = "soft" } default Pill);
 choice!(Size { Small = "s", Normal = "m", Large = "l" } default Normal);
-choice!(Position { Left = "left", Center = "center", Right = "right" } default Center);
+choice!(
+    /// Kenar boyunca konum. `Free`: sürüklenerek bırakılan yer (`PositionX`).
+    Position { Left = "left", Center = "center", Right = "right", Free = "free" } default Center
+);
+choice!(
+    /// Adanın durduğu kenar.
+    Edge { Top = "top", Bottom = "bottom" } default Top
+);
 choice!(
     /// Boştayken (gösterilecek bir şey yokken) ada.
     Idle { Show = "show", Hide = "hide" } default Show
@@ -139,6 +146,11 @@ pub struct Config {
     pub shape: Shape,
     pub size: Size,
     pub position: Position,
+    pub edge: Edge,
+    /// `Position::Free` iken adanın ortası, ekran genişliğinin kesri olarak (0–1).
+    pub position_x: f32,
+    /// Adanın ekranı (bağlayıcı adı); boş: birincil ekran.
+    pub output: String,
     pub idle: Idle,
     pub music_view: MusicView,
     pub fullscreen: Fullscreen,
@@ -167,6 +179,9 @@ impl Default for Config {
             shape: Shape::default(),
             size: Size::default(),
             position: Position::default(),
+            edge: Edge::default(),
+            position_x: 0.5,
+            output: String::new(),
             idle: Idle::default(),
             music_view: MusicView::default(),
             fullscreen: Fullscreen::default(),
@@ -210,6 +225,12 @@ impl Config {
             shape: g("Shape").and_then(Shape::from_key).unwrap_or(d.shape),
             size: g("Size").and_then(Size::from_key).unwrap_or(d.size),
             position: g("Position").and_then(Position::from_key).unwrap_or(d.position),
+            edge: g("Edge").and_then(Edge::from_key).unwrap_or(d.edge),
+            position_x: g("PositionX")
+                .and_then(|v| v.trim().parse::<f32>().ok())
+                .filter(|v| v.is_finite())
+                .map_or(d.position_x, |v| v.clamp(0.0, 1.0)),
+            output: g("Output").map(|v| v.trim().to_owned()).unwrap_or_default(),
             idle: g("Idle").and_then(Idle::from_key).unwrap_or(d.idle),
             music_view: g("MusicView").and_then(MusicView::from_key).unwrap_or(d.music_view),
             fullscreen: g("Fullscreen").and_then(Fullscreen::from_key).unwrap_or(d.fullscreen),
@@ -250,6 +271,16 @@ impl Config {
         self.modules.osd = self.placement.osd.in_pulse();
     }
 
+    /// Adanın yeriyle ilgili anahtarlar; sürükleyip bırakınca yalnız bunlar yazılır.
+    pub fn place_entries(&self) -> [(&'static str, String); 4] {
+        [
+            ("Position", self.position.key().to_owned()),
+            ("Edge", self.edge.key().to_owned()),
+            ("PositionX", self.position_x.to_string()),
+            ("Output", self.output.clone()),
+        ]
+    }
+
     pub fn to_ini(&self) -> Ini {
         let mut ini = Ini::default();
         let b = |v: bool| if v { "true" } else { "false" };
@@ -259,7 +290,9 @@ impl Config {
         ini.set(GENERAL, "AlbumArt", self.art.key());
         ini.set(GENERAL, "Shape", self.shape.key());
         ini.set(GENERAL, "Size", self.size.key());
-        ini.set(GENERAL, "Position", self.position.key());
+        for (key, value) in self.place_entries() {
+            ini.set(GENERAL, key, value);
+        }
         ini.set(GENERAL, "Idle", self.idle.key());
         ini.set(GENERAL, "MusicView", self.music_view.key());
         ini.set(GENERAL, "Fullscreen", self.fullscreen.key());
@@ -396,6 +429,23 @@ mod tests {
         assert_eq!(c.size, Size::Large);
         assert!(!c.modules.weather);
         assert!(c.modules.music);
+    }
+
+    #[test]
+    fn eski_konum_ayari_gecerli() {
+        for (key, want) in [("left", Position::Left), ("center", Position::Center), ("right", Position::Right)] {
+            let c = Config::from_ini(&Ini::parse(&format!("[General]\nPosition={key}\n")));
+            assert_eq!((c.position, c.edge, c.output.as_str()), (want, Edge::Top, ""));
+        }
+    }
+
+    #[test]
+    fn suruklenen_yer() {
+        let c = Config::from_ini(&Ini::parse("[General]\nPosition=free\nPositionX=0.2534\nEdge=bottom\nOutput=HDMI-A-1\n"));
+        assert_eq!((c.position, c.position_x, c.edge, c.output.as_str()), (Position::Free, 0.2534, Edge::Bottom, "HDMI-A-1"));
+        assert_eq!(Config::from_ini(&c.to_ini()), c);
+        assert_eq!(Config::from_ini(&Ini::parse("[General]\nPositionX=7\n")).position_x, 1.0);
+        assert_eq!(Config::from_ini(&Ini::parse("[General]\nPositionX=NaN\n")).position_x, 0.5);
     }
 
     #[test]

@@ -64,7 +64,7 @@ KCM.SimpleKCM {
             wrapMode: Text.Wrap
             opacity: 0.7
             text: kcm.settings.enabled
-                  ? i18nc("@info", "The live island at the top of the screen.")
+                  ? i18nc("@info", "The live island at the edge of the screen.")
                   : i18nc("@info", "Pulse is off: the island does not run, and notifications, music, clipboard and indicators stay in Control Center.")
         }
 
@@ -199,16 +199,58 @@ KCM.SimpleKCM {
             onPicked: value => kcm.settings.size = value
         }
 
-        ChoiceCombo {
+        RowLayout {
             Kirigami.FormData.label: i18nc("@label:listbox", "Position:")
-            settingName: "Position"
-            current: kcm.settings.position
-            choices: [
-                { value: "left", text: i18nc("@item:inlistbox island position", "Top left") },
-                { value: "center", text: i18nc("@item:inlistbox island position", "Top center") },
-                { value: "right", text: i18nc("@item:inlistbox island position", "Top right") }
-            ]
-            onPicked: value => kcm.settings.position = value
+            spacing: Kirigami.Units.smallSpacing
+
+            ChoiceCombo {
+                readonly property bool dragged: kcm.settings.position === "free"
+                readonly property var spots: [
+                    { value: "top-left", text: i18nc("@item:inlistbox island position", "Top left") },
+                    { value: "top-center", text: i18nc("@item:inlistbox island position", "Top center") },
+                    { value: "top-right", text: i18nc("@item:inlistbox island position", "Top right") },
+                    { value: "bottom-left", text: i18nc("@item:inlistbox island position", "Bottom left") },
+                    { value: "bottom-center", text: i18nc("@item:inlistbox island position", "Bottom center") },
+                    { value: "bottom-right", text: i18nc("@item:inlistbox island position", "Bottom right") }
+                ]
+
+                settingName: "Position"
+                Accessible.name: i18nc("@label:listbox", "Position:")
+                current: dragged ? "free" : `${kcm.settings.edge}-${kcm.settings.position}`
+                // Sürüklenen yer yalnız ada oradayken listededir; buradan seçilemez.
+                choices: dragged ? spots.concat([{
+                    value: "free",
+                    text: kcm.settings.edge === "bottom"
+                          ? i18nc("@item:inlistbox island position", "Where you dragged it (bottom)")
+                          : i18nc("@item:inlistbox island position", "Where you dragged it (top)")
+                }]) : spots
+                onPicked: value => {
+                    if (value === "free") {
+                        return;
+                    }
+                    const [edge, position] = value.split("-");
+                    kcm.settings.edge = edge;
+                    kcm.settings.position = position;
+                }
+            }
+
+            QQC2.Button {
+                text: i18nc("@action:button", "Reset position")
+                icon.name: "edit-undo-symbolic"
+                enabled: kcm.settings.position !== "center" || kcm.settings.edge !== "top" || kcm.settings.output !== ""
+                onClicked: kcm.resetPosition()
+            }
+        }
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            opacity: 0.7
+            font: Kirigami.Theme.smallFont
+            text: kcm.settings.output === ""
+                  ? i18nc("@info", "On the primary screen. Drag the island to move it along the top or bottom edge, or to another screen.")
+                  : i18nc("@info %1 is a connector name such as HDMI-A-1", "On screen %1; while it is disconnected, on the primary screen. Drag the island to move it.", kcm.settings.output)
         }
 
         // ---- Behavior -----------------------------------------------------
@@ -254,7 +296,7 @@ KCM.SimpleKCM {
 
         // Ada gizlenince ekranı kaplayan pencerenin üstünde kalan çizgi; süre dolunca o da kalkar.
         RowLayout {
-            Kirigami.FormData.label: i18nc("@label:spinbox", "Hide the top line after:")
+            Kirigami.FormData.label: i18nc("@label:spinbox", "Hide the line after:")
             spacing: Kirigami.Units.smallSpacing
 
             QQC2.SpinBox {
@@ -265,7 +307,7 @@ KCM.SimpleKCM {
                 onValueModified: kcm.settings.handleTimeout = value
                 textFromValue: (value, locale) => i18ncp("@item:valuesuffix spinbox", "%1 second", "%1 seconds", value)
                 valueFromText: (text, locale) => parseInt(text) || 10
-                Accessible.name: i18nc("@label:spinbox", "Hide the top line after:")
+                Accessible.name: i18nc("@label:spinbox", "Hide the line after:")
 
                 KCM.SettingStateBinding {
                     configObject: kcm.settings

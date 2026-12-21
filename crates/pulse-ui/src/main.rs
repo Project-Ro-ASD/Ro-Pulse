@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Ro Pulse: ekranın üst ortasındaki canlı ada.
+//! Ro Pulse: ekranın kenarındaki canlı ada.
 //!
 //!   ro-pulse            normal çalışma
 //!   ro-pulse --demo     KDE olmadan örnek olaylarla (müzik, ses, bildirim, pano…) dener
 //!   ro-pulse --cpu      GPU yerine Rune'un CPU çizicisi
 
 mod demo;
+mod drag;
 mod sched;
 mod style;
 mod ui;
@@ -13,8 +14,9 @@ mod views;
 
 use std::sync::Arc;
 
-use pulse_core::{Config, Position};
-use rune::{Align, App, AppSpec, OverlayHandle, OverlayInput, OverlayOptions, OverlaySpec, el};
+use pulse_core::dock::Anchor;
+use pulse_core::{Config, Edge, Spot};
+use rune::{Align, App, AppSpec, ExclusiveZone, OverlayInput, OverlayOptions, OverlaySpec, ScreenEdge, el};
 
 use crate::ui::Ui;
 
@@ -30,14 +32,18 @@ pub fn surface_size(c: &Config) -> (f32, f32) {
     (SURFACE.0 * k, SURFACE.1 * k)
 }
 
-pub fn place(me: &OverlayHandle<Ui>, c: &Config) {
-    let (align, inset) = match c.position {
-        Position::Left => (Align::Start, 12.0),
-        Position::Center => (Align::Center, 0.0),
-        Position::Right => (Align::End, 12.0),
+/// `sw` genişliğindeki katman yüzeyinin kenarı, yaslanması ve o uçtan uzaklığı. `width`: ekranın kullanılabilir
+/// genişliği, biliniyorsa.
+pub fn anchor(c: &Config, width: Option<f32>, sw: f32) -> (ScreenEdge, Align, f32) {
+    let spot = Spot::of(c);
+    let edge = if spot.edge == Edge::Top { ScreenEdge::Top } else { ScreenEdge::Bottom };
+    let (at, inset) = spot.surface(width, sw);
+    let align = match at {
+        Anchor::Start => Align::Start,
+        Anchor::Center => Align::Center,
+        Anchor::End => Align::End,
     };
-    me.set_align(align, inset);
-    me.resize(surface_size(c));
+    (edge, align, inset)
 }
 
 /// Kendini yeniden başlatır (modül kümesi değişince).
@@ -71,15 +77,13 @@ fn main() {
 
     let mut app = App::new(AppSpec::new("Ro Pulse", (1.0, 1.0), || (), |_: &(), _| el())).windowless();
 
-    let (align, inset) = match config.position {
-        Position::Left => (Align::Start, 12.0),
-        Position::Center => (Align::Center, 0.0),
-        Position::Right => (Align::End, 12.0),
-    };
+    let size = surface_size(&config);
+    let (edge, align, inset) = anchor(&config, None, size.0);
     // Katman yüzeyi ad alanı "dock": KWin layer-shell yüzeyinin türünü ad alanından çıkarır ve "Masaüstünü
     // göster" kipinde masaüstü ile dock dışındaki her şeyi gizler (kwin 6.8.4 workspace.cpp,
     // breaksShowingDesktop). "dock" türü bu kipte görünür kalır ve belirince kipi bozmaz.
-    let mut spec = OverlaySpec::new(LAYER_NAMESPACE, surface_size(&config), views::view)
+    let mut spec = OverlaySpec::new(LAYER_NAMESPACE, size, views::view)
+        .edge(edge)
         .align(align)
         .inset(inset)
         .options(OverlayOptions { input: OverlayInput::Regions, ..OverlayOptions::default() })
@@ -101,25 +105,37 @@ fn main() {
         spec = spec.renderer(rune::RendererKind::Cpu);
     }
     let source_config = config.clone();
+    let hot_state = ui::HotPlace::new(&config, None);
     let mut ui = Ui::new(config);
     ui.cpu = cpu;
     let overlay = app.overlay(spec, ui);
 
-    // Ada gizliyken üst ortadaki tutamaç (minik siyah bar, bkz. Ui::hot_hover).
+    // Ada gizliyken yerindeki tutamaç (minik siyah bar, bkz. Ui::hot_hover).
+    let (_, align, inset) = anchor(&source_config, None, style::HANDLE_SURFACE.0);
     let hot = app.overlay(
         OverlaySpec::new(LAYER_NAMESPACE, style::HANDLE_SURFACE, ui::hot_view)
+            .edge(edge)
             .align(align)
             .inset(inset)
             .interactive(true)
             .options(OverlayOptions { input: OverlayInput::All, ..OverlayOptions::default() }),
-        ui::Hot { main: overlay.clone() },
+        ui::Hot { main: overlay.clone(), place: hot_state },
     );
+
+    // Sürüklenen adanın imleci izleyen görüntüsü (bkz. drag.rs). Panellerin üstünden de geçer.
+    let mut ghost = OverlaySpec::new(LAYER_NAMESPACE, (1.0, 1.0), drag::ghost_view)
+        .exclusive_zone(ExclusiveZone::Ignore)
+        .options(OverlayOptions { input: OverlayInput::None, ..OverlayOptions::default() });
+    if cpu {
+        ghost = ghost.renderer(rune::RendererKind::Cpu);
+    }
+    let ghost = app.overlay(ghost, drag::Ghost::default());
 
     let handle = overlay.clone();
     let sink: pulse_sources::Sink = Arc::new(move |msg| handle.update(move |s, _| s.on_msg(msg)));
     let sources = if demo { demo::spawn(sink) } else { pulse_sources::spawn(&source_config, sink) };
     let me = overlay.clone();
-    overlay.update(move |s, _| s.attach(me, hot, sources));
+    overlay.update(move |s, _| s.attach(me, hot, ghost, sources));
 
     app.run();
 }
