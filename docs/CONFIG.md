@@ -26,6 +26,7 @@ değil, aşağıdaki dizgelerle saklanır. Mantıksal değerler `true` / `false`
 | `Size` | `s`, `m`, `l` | `m` | Boyut (0,875 / 1 / 1,125 kat) |
 | `Position` | `left`, `center`, `right` | `center` | Ekrandaki konum: sol üst, üst orta, sağ üst |
 | `Idle` | `show`, `hide` | `show` | Gösterilecek bir şey yokken ada |
+| `MusicView` | `brief`, `always` | `brief` | Müzik varken (çalıyor ya da duraklatılmış) ada: yeni parçada kısa göster ve küçül, ya da parçayı hep göster |
 | `Fullscreen` | `show`, `peek`, `never` | `peek` | Etkin pencere ekranı kaplarken: hep göster, olayda kısa göster, hiç gösterme |
 | `HandleTimeout` | 1–60 (sn) | `10` | Büyütülmüş ya da tam ekran pencerede ada gizlenince üstte kalan ince çizginin süresi. Süre dolunca çizgi de tamamen kalkar; yeni bir olay (bildirim, ses, parlaklık…) adayı geri getirir, süre baştan başlar. İmleç çizginin üstündeyken süre işlemez |
 | `Expand` | `hover`, `click` | `hover` | Açılma: üstüne gelince ya da tıklayınca. Açık adanın çevresinde 50 px'lik görünmez bir pay vardır: içindeki imleç ve tıklamalar adayı kapatmaz. Payın dışına tıklamak adayı kapatır; `hover` iken imleç payın dışına çıkınca ada 1,5 sn sonra küçülür, imleç bu sürede dönerse küçülmez |

@@ -45,6 +45,10 @@ choice!(
     Idle { Show = "show", Hide = "hide" } default Show
 );
 choice!(
+    /// Müzik varken (çalıyor ya da duraklatılmış) ada: parça başlayınca kısa göster ve küçül, ya da hep göster.
+    MusicView { Brief = "brief", Always = "always" } default Brief
+);
+choice!(
     /// Etkin pencere ekranı kaplarken (büyütülmüş ya da tam ekran) ada.
     Fullscreen { Show = "show", Peek = "peek", Never = "never" } default Peek
 );
@@ -136,6 +140,7 @@ pub struct Config {
     pub size: Size,
     pub position: Position,
     pub idle: Idle,
+    pub music_view: MusicView,
     pub fullscreen: Fullscreen,
     pub expand: Expand,
     pub animation: Animation,
@@ -163,6 +168,7 @@ impl Default for Config {
             size: Size::default(),
             position: Position::default(),
             idle: Idle::default(),
+            music_view: MusicView::default(),
             fullscreen: Fullscreen::default(),
             expand: Expand::default(),
             animation: Animation::default(),
@@ -205,6 +211,7 @@ impl Config {
             size: g("Size").and_then(Size::from_key).unwrap_or(d.size),
             position: g("Position").and_then(Position::from_key).unwrap_or(d.position),
             idle: g("Idle").and_then(Idle::from_key).unwrap_or(d.idle),
+            music_view: g("MusicView").and_then(MusicView::from_key).unwrap_or(d.music_view),
             fullscreen: g("Fullscreen").and_then(Fullscreen::from_key).unwrap_or(d.fullscreen),
             expand: g("Expand").and_then(Expand::from_key).unwrap_or(d.expand),
             animation: g("Animation").and_then(Animation::from_key).unwrap_or(d.animation),
@@ -254,6 +261,7 @@ impl Config {
         ini.set(GENERAL, "Size", self.size.key());
         ini.set(GENERAL, "Position", self.position.key());
         ini.set(GENERAL, "Idle", self.idle.key());
+        ini.set(GENERAL, "MusicView", self.music_view.key());
         ini.set(GENERAL, "Fullscreen", self.fullscreen.key());
         ini.set(GENERAL, "Expand", self.expand.key());
         ini.set(GENERAL, "Animation", self.animation.key());

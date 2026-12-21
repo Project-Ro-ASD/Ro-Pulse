@@ -13,7 +13,7 @@
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use crate::config::{Config, Fullscreen, Idle};
+use crate::config::{Config, Fullscreen, Idle, MusicView};
 use crate::event::{Device, Event, Music, Notification, Playback, Screen, Urgency, Weather};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -213,7 +213,7 @@ impl Pulse {
         if self.open {
             return View::Open(self.page);
         }
-        if self.music_active() {
+        if self.music_active() && self.config.music_view == MusicView::Always {
             return View::Music;
         }
         if self.timer.is_some() && self.config.modules.timer {
@@ -773,10 +773,38 @@ mod tests {
         t + Duration::from_millis(n)
     }
 
+    /// Parçayı hep gösteren ayar.
+    fn hep_goster() -> Config {
+        Config { music_view: MusicView::Always, ..Config::default() }
+    }
+
+    #[test]
+    fn muzik_ontanimli_kisa_gorunur_ve_kuculur() {
+        let t = Instant::now();
+        let mut p = Pulse::new(Config::default());
+        p.apply(Event::MusicChanged(music(Playback::Playing)), t);
+        assert_eq!(p.view(), View::Intro);
+        p.tick(ms(t, 2700));
+        assert_eq!(p.view(), View::Idle, "çalarken de küçülür");
+        p.apply(Event::MusicChanged(music(Playback::Paused)), ms(t, 3000));
+        assert_eq!(p.view(), View::Idle, "duraklatınca büyümez");
+        let mut next = music(Playback::Playing);
+        next.title = "Poyraz".into();
+        p.apply(Event::MusicChanged(next), ms(t, 4000));
+        assert_eq!(p.view(), View::Intro, "yeni parçada yine görünür");
+        p.tick(ms(t, 7000));
+        assert!(p.open(None));
+        assert_eq!(p.view(), View::Open(Page::Music), "açınca müzik sayfası gelir");
+        p.close();
+        assert_eq!(p.view(), View::Idle);
+        p.apply(Event::Volume(20), ms(t, 8000));
+        assert_eq!(p.view(), View::VolumeMusic, "ses göstergesinde parça denetimleri kalır");
+    }
+
     #[test]
     fn muzik_baslayinca_giris_sonra_kompakt() {
         let t = Instant::now();
-        let mut p = Pulse::new(Config::default());
+        let mut p = Pulse::new(hep_goster());
         assert_eq!(p.view(), View::Idle);
         p.apply(Event::MusicChanged(music(Playback::Playing)), t);
         assert_eq!(p.view(), View::Intro);
@@ -949,7 +977,7 @@ mod tests {
     #[test]
     fn buyutulmus_pencerede_bostaki_ada_cekilir() {
         let t = Instant::now();
-        let mut p = Pulse::new(Config::default());
+        let mut p = Pulse::new(hep_goster());
         p.apply(Event::Screen(Screen::Maximized), t);
         assert!(!p.visible(), "boştayken başlığın üstünden çekilir");
         assert!(p.hot_zone());
@@ -967,7 +995,7 @@ mod tests {
     #[test]
     fn zamanlayici_bitince_bildirim_ve_baloncuk() {
         let t = Instant::now();
-        let mut p = Pulse::new(Config::default());
+        let mut p = Pulse::new(hep_goster());
         p.timer_start(Duration::from_secs(60), t);
         assert_eq!(p.view(), View::Timer);
         p.apply(Event::MusicChanged(music(Playback::Playing)), t);
