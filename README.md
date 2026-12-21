@@ -44,6 +44,9 @@ tools/measure.sh $(pgrep -x ro-pulse) 10   # bellek ve CPU
 Gerekenler: Rust 1.99 ya da üstü (Fedora 44'te `rust`, `cargo`), çalışma anında `libxkbcommon` ve
 `wayland-client`, GPU çizimi için Vulkan sürücüsü (yoksa CPU çizimine düşer).
 
+nouveau (NVK) sürücüsünde harfler GPU yerine CPU'da çizilir, çünkü bu sürücüde parçalı çıktıkları görüldü.
+`RO_PULSE_TEXT=cpu` ya da `RO_PULSE_TEXT=gpu` bunu elle seçer.
+
 ## Lisans
 
 GPL-3.0-or-later. Arayüz çatısı [Rune](https://github.com/anomalyco/rune) MIT lisanslıdır.

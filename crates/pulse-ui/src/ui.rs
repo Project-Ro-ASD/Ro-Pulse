@@ -107,6 +107,8 @@ pub struct Ui {
     closed_at: Option<Instant>,
     /// Ekran gidip geldiğinde yüzeyi yeniden açma anı (bkz. surface_lost).
     reshow_at: Option<Instant>,
+    /// Müzik çubuğu sürükleniyor: bırakılınca gidilecek yer (0..1).
+    pub scrub: Option<f32>,
 }
 
 /// Bildirimi gönderen program simge adına her şeyi yazabilir. Tema simgelerinin adı ASCII'dir; rune adın
@@ -145,6 +147,7 @@ impl Ui {
             retreat_until: None,
             closed_at: None,
             reshow_at: None,
+            scrub: None,
         }
     }
 
@@ -197,7 +200,13 @@ impl Ui {
                         self.named_icon(&i, 32.0);
                     }
                 }
+                // Sürüklerken parça değişirse sarma düşer: konum eski parçaya göre seçilmişti.
+                let track = |m: &Option<pulse_core::event::Music>| m.as_ref().map(|m| (m.player.clone(), m.title.clone(), m.length_us));
+                let before = track(&self.pulse.music);
                 self.pulse.apply(e, now);
+                if track(&self.pulse.music) != before {
+                    self.scrub = None;
+                }
                 self.sync_art();
             }
             Msg::Control(c) => match c {
@@ -294,6 +303,29 @@ impl Ui {
         if self.pulse.close() {
             self.closed_at = Some(Instant::now());
             self.weather_asked = false;
+        }
+        self.after();
+    }
+
+    /// Müzik çubuğu sürükleniyor ya da tıklandı (`frac`: çubuktaki yer, 0..1).
+    pub fn scrub_to(&mut self, frac: f32) {
+        self.scrub = Some(frac.clamp(0.0, 1.0));
+        self.after();
+    }
+
+    /// Çubuk bırakıldı: konuma git. `cancelled` ise eski yerine döner.
+    pub fn scrub_end(&mut self, cancelled: bool) {
+        let Some(frac) = self.scrub.take() else { return };
+        // İmleç sürüklerken adadan çıktıysa küçülme bekleyişi bırakınca baştan başlar.
+        if self.hover_close_at.is_some() {
+            self.hover_close_at = Some(Instant::now() + CLOSE_DELAY);
+        }
+        let len = self.pulse.music.as_ref().filter(|m| m.seekable()).map(|m| m.length_us);
+        if let (false, Some(len)) = (cancelled, len) {
+            let us = (f64::from(frac) * len as f64) as i64;
+            self.send(Command::SetPosition(us));
+            // Oynatıcının `Seeked` yanıtını beklemeden göster; yanıt gelince düzelir.
+            self.pulse.apply(pulse_core::Event::MusicSeeked(us), Instant::now());
         }
         self.after();
     }
@@ -399,7 +431,7 @@ impl Ui {
             self.open(None);
             return;
         }
-        if self.hover_close_at.is_some_and(|t| t <= now) {
+        if self.scrub.is_none() && self.hover_close_at.is_some_and(|t| t <= now) {
             self.hover_close_at = None;
             self.close();
             return;
@@ -510,7 +542,7 @@ impl Ui {
             }
         };
         add(self.hover_open_at);
-        add(self.hover_close_at);
+        add(self.hover_close_at.filter(|_| self.scrub.is_none()));
         add(self.hot_open_at);
         add(self.hot_until);
         add(self.emerge_until);
