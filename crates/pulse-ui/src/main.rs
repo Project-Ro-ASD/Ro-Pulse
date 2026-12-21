@@ -3,9 +3,12 @@
 //!
 //!   ro-pulse            normal çalışma
 //!   ro-pulse --demo     KDE olmadan örnek olaylarla (müzik, ses, bildirim, pano…) dener
-//!   ro-pulse --cpu      GPU yerine Rune'un CPU çizicisi
+//!   ro-pulse --cpu      GPU yerine Rune'un CPU çizicisi (Rune bunu Linux'ta henüz yok sayar)
+//!
+//! `RO_PULSE_TEXT=cpu|gpu`: harflerin nerede çizileceğini elle seçer (bkz. `glyph`).
 
 mod demo;
+mod glyph;
 mod sched;
 mod style;
 mod ui;
@@ -99,6 +102,9 @@ fn main() {
         .outside_hole_frame(rune::OutsideHoleFrame::Overlay);
     if cpu {
         spec = spec.renderer(rune::RendererKind::Cpu);
+    }
+    if let Some(mode) = glyph::smoothing() {
+        spec = spec.font_smoothing(mode);
     }
     let source_config = config.clone();
     let mut ui = Ui::new(config);

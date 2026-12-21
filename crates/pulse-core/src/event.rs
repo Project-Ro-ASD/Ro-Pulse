@@ -31,6 +31,15 @@ pub struct Music {
     pub rate: f64,
     pub can_next: bool,
     pub can_previous: bool,
+    /// Konum değiştirilebilir (`CanSeek` ve geçerli bir `mpris:trackid`).
+    pub can_seek: bool,
+}
+
+impl Music {
+    /// İlerleme çubuğu sürüklenebilir: uzunluk biliniyor ve oynatıcı konum değiştirmeyi kabul ediyor.
+    pub fn seekable(&self) -> bool {
+        self.can_seek && self.length_us > 0
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

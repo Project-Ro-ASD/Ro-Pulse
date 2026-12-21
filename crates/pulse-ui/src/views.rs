@@ -425,11 +425,10 @@ fn tabs(s: &Ui, p: &Palette, current: Page) -> El {
 fn music_page(s: &Ui, p: &Palette) -> El {
     let (title, artist) = titles(s);
     let now = Instant::now();
-    let (pos, len, player) = match &s.pulse.music {
-        Some(m) => (s.pulse.music_position(now), m.length_us, m.identity.clone()),
-        None => (0, 0, String::new()),
+    let (pos, len, seekable, player) = match &s.pulse.music {
+        Some(m) => (s.pulse.music_position(now), m.length_us, m.seekable(), m.identity.clone()),
+        None => (0, 0, false, String::new()),
     };
-    let frac = if len > 0 { (pos as f32 / len as f32).clamp(0.0, 1.0) } else { 0.0 };
     let mut meta = col().grow(1.0).shrink().gap(1.0).child(text(title).font(type_::TITLE).color(p.fg).truncate());
     if !artist.is_empty() {
         meta = meta.child(label(artist, p.dim).truncate());
@@ -437,16 +436,7 @@ fn music_page(s: &Ui, p: &Palette) -> El {
     if !player.is_empty() {
         meta = meta.child(text(player).font(CAPTION).color(p.dim).truncate());
     }
-    let progress = row()
-        .items_center()
-        .gap(8.0)
-        .child(text(m_ss(pos)).font(CAPTION).color(p.dim).font_features(TNUM))
-        .child(
-            row().grow(1.0).h(5.0).radius(2.5).fill(p.fg.alpha(0.22)).clip_rounded(2.5).child(
-                el().w_frac(frac).h_full().radius(2.5).fill(p.fg),
-            ),
-        )
-        .child(text(if len > 0 { m_ss(len) } else { "–:––".into() }).font(CAPTION).color(p.dim).font_features(TNUM));
+    let progress = progress(s, p, pos, len, seekable);
     col()
         .w_full()
         .padding(12.0)
@@ -454,6 +444,33 @@ fn music_page(s: &Ui, p: &Palette) -> El {
         .child(row().items_center().gap(12.0).child(cover(s, 52.0, 12.0, p)).child(meta).child(eq(s, p)))
         .child(progress)
         .child(row().w_full().justify_center().child(music_buttons(s, p, false)))
+}
+
+/// Geçen süre, çubuk, toplam süre. Uzunluk bilinmiyorsa (canlı yayın, süre vermeyen oynatıcı) boş bir çubuk bozuk
+/// görünürdü: yalnız geçen süre yazılır.
+fn progress(s: &Ui, p: &Palette, pos: i64, len: i64, seekable: bool) -> El {
+    let time = |t: String| text(t).font(CAPTION).color(p.dim).font_features(TNUM);
+    if len <= 0 {
+        return row().w_full().justify_center().child(time(format!("{} · Süre bilinmiyor", m_ss(pos))));
+    }
+    let frac = s.scrub.unwrap_or((pos as f32 / len as f32).clamp(0.0, 1.0));
+    let shown = if s.scrub.is_some() { (f64::from(frac) * len as f64) as i64 } else { pos };
+    let bar = row().w_full().h(5.0).radius(2.5).fill(p.fg.alpha(0.22)).clip_rounded(2.5).child(
+        el().w_frac(frac).h_full().radius(2.5).fill(p.fg),
+    );
+    // Çubuk ince; tıklama alanı 18 pt yüksekliğinde.
+    let mut track = row().key("seek").grow(1.0).h(18.0).items_center().child(bar);
+    if seekable {
+        track = track
+            .role("slider")
+            .label("Parçadaki konum")
+            .cursor(rune::Cursor::Pointer)
+            .on_drag(|s: &mut Ui, d, _| match d.phase {
+                rune::Phase::Down | rune::Phase::Move => s.scrub_to(d.x / d.w.max(1.0)),
+                rune::Phase::Up => s.scrub_end(d.cancelled()),
+            });
+    }
+    row().items_center().gap(8.0).child(time(m_ss(shown))).child(track).child(time(m_ss(len)))
 }
 
 fn notifications_page(s: &Ui, p: &Palette) -> El {
