@@ -105,6 +105,8 @@ pub struct Ui {
     retreat_until: Option<Instant>,
     /// Son kapanış: hemen ardından tutamaç tetiklenmez (imleç tepede kaldıysa aç-kapa döngüsü olmasın).
     closed_at: Option<Instant>,
+    /// Ekran gidip geldiğinde yüzeyi yeniden açma anı (bkz. surface_lost).
+    reshow_at: Option<Instant>,
 }
 
 impl Ui {
@@ -136,6 +138,7 @@ impl Ui {
             emerge_until: None,
             retreat_until: None,
             closed_at: None,
+            reshow_at: None,
         }
     }
 
@@ -328,9 +331,31 @@ impl Ui {
         self.tick();
     }
 
+    /// Ekran takıldı, çıkarıldı ya da bir an yok oldu (konsol geçişi, uyku); ya da KWin yüzeyi kapattı. Yüzey
+    /// ekranla birlikte sessizce kalkar, `shown` ise doğru kalır; ada bu yüzden bir daha açılmazdı. Kapanma
+    /// bildirimi ekran olayından sonra gelebildiği için biraz bekleyip açarız.
+    pub fn surface_lost(&mut self, wait: Duration) {
+        self.reshow_at = Some(Instant::now() + wait);
+        self.after();
+    }
+
+    fn reshow(&mut self) {
+        // Zaten açık yüzeyde show() bir şey yapmaz.
+        if let Some(me) = self.me.as_ref().filter(|_| self.shown) {
+            me.show();
+        }
+        if let Some(hot) = self.hot.as_ref().filter(|_| self.hot_shown) {
+            hot.show();
+        }
+    }
+
     pub fn tick(&mut self) {
         let now = Instant::now();
         self.pulse.tick(now);
+        if self.reshow_at.is_some_and(|t| t <= now) {
+            self.reshow_at = None;
+            self.reshow();
+        }
         if self.emerge_until.is_some_and(|t| t <= now) {
             self.emerge_until = None;
         }
@@ -472,6 +497,7 @@ impl Ui {
         add(self.hot_until);
         add(self.emerge_until);
         add(self.retreat_until);
+        add(self.reshow_at);
         add(self.taken.as_ref().map(|(_, t)| *t));
         // Açık müzik sayfasında ilerleme çubuğu saniyede bir.
         if visible && self.pulse.view() == View::Open(Page::Music) && self.pulse.playing() {

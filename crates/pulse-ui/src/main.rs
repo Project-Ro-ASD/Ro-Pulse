@@ -85,6 +85,16 @@ fn main() {
         .options(OverlayOptions { input: OverlayInput::Regions, ..OverlayOptions::default() })
         .setup(|s: &mut Ui, waker| s.setup(waker))
         .outside("ro-pulse-outside", |s: &mut Ui, _, _| s.close())
+        .on_displays(|s: &mut Ui, _, displays, _| {
+            if !displays.is_empty() {
+                s.surface_lost(std::time::Duration::from_millis(500));
+            }
+        })
+        .on_availability(|s: &mut Ui, availability, _| {
+            if availability == rune::Availability::Unavailable {
+                s.surface_lost(std::time::Duration::from_secs(2));
+            }
+        })
         // Delik (açık ada + görünmez pay) overlay'in kendi koordinatlarında verilir.
         .outside_hole_frame(rune::OutsideHoleFrame::Overlay);
     if cpu {
