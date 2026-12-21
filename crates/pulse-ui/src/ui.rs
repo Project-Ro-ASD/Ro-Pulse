@@ -109,6 +109,12 @@ pub struct Ui {
     reshow_at: Option<Instant>,
 }
 
+/// Bildirimi gönderen program simge adına her şeyi yazabilir. Tema simgelerinin adı ASCII'dir; rune adın
+/// uzantısını bayt sayarak kestiği için "ğabc" gibi bir ad bütün adayı çökertiyordu.
+fn usable_icon_name(name: &str) -> bool {
+    !name.is_empty() && name.len() <= 4096 && (name.starts_with('/') || name.is_ascii())
+}
+
 impl Ui {
     pub fn new(config: Config) -> Self {
         Ui {
@@ -166,7 +172,7 @@ impl Ui {
     }
 
     fn named_icon(&mut self, name: &str, size: f32) {
-        if name.is_empty() || self.named.contains_key(name) {
+        if !usable_icon_name(name) || self.named.contains_key(name) {
             return;
         }
         if let Some(cache) = &self.cache {
@@ -521,5 +527,19 @@ impl Ui {
         self.sync_outside();
         // Kilit ekranı ve diğer dinleyiciler için (docs/STATE.md); yalnız gerçek değişiklik yayımlanır.
         pulse_sources::state::publish(self.pulse.snapshot(now));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::usable_icon_name;
+
+    #[test]
+    fn icon_names_that_crash_rune_are_dropped() {
+        assert!(!usable_icon_name("ğabc"));
+        assert!(!usable_icon_name(""));
+        assert!(!usable_icon_name(&"a".repeat(5000)));
+        assert!(usable_icon_name("org.kde.dolphin"));
+        assert!(usable_icon_name("/usr/share/icons/Çizim.png"));
     }
 }
