@@ -17,7 +17,7 @@ gömülmez.
 | `crates/pulse-core` | Durum makinesi, görünürlük kuralları, ayarlar (`ro-pulserc`) |
 | `crates/pulse-sources` | KDE veri kaynakları: MPRIS, Plasma göstergeleri, bildirimler, Klipper, BlueZ, pencere durumu, hava |
 | `crates/pulse-ui` | Ada (Rune), `ro-pulse` ikilisi |
-| `helpers/weather` | `ro-pulse-weather`: KDE hava motorundan JSON |
+| `helpers/weather` | `ro-pulse-weather`: Open-Meteo hava raporu ve yer araması, JSON |
 | `kcm/` | Sistem Ayarları › Görünüş ve Stil › Ro Pulse |
 | `data/`, `kwin/` | systemd kullanıcı birimi, `.desktop`, yedek KWin betiği |
 | `packaging/`, `tools/` | RPM spec, `tools/build-rpm`, `tools/project-ci`, `tools/measure.sh` |
@@ -29,13 +29,13 @@ gömülmez.
 ```sh
 cargo build --release                      # yalnız ada
 cargo run -p pulse-ui --release -- --demo  # KDE olmadan örnek olaylarla
-tools/build-rpm 0.1.9 x86_64 out/          # Fedora 44 RPM (gerekirse podman konteynerinde)
+tools/build-rpm 0.1.10 x86_64 out/          # Fedora 44 RPM (gerekirse podman konteynerinde)
 ```
 
 ## Deneme (VM)
 
 ```sh
-sudo dnf install ./ro-pulse-0.1.9-1.fc44.x86_64.rpm
+sudo dnf install ./ro-pulse-0.1.10-1.fc44.x86_64.rpm
 systemctl --user start ro-pulse            # sonraki oturumlarda kendiliğinden başlar
 busctl --user call org.ro.Pulse /org/ro/Pulse org.ro.Pulse OpenPage s music
 tools/measure.sh $(pgrep -x ro-pulse) 10   # bellek ve CPU

@@ -662,7 +662,7 @@ fn weather_page(s: &Ui, p: &Palette) -> El {
         .gap(12.0)
         .child(top)
         .child(days)
-        .child(text(if w.credit.is_empty() { tr("KDE weather").into() } else { w.credit.clone() }).font(CAPTION).color(p.dim))
+        .child(text(if w.credit.is_empty() { "Open-Meteo.com".into() } else { w.credit.clone() }).font(CAPTION).color(p.dim))
 }
 
 fn clipboard_page(s: &Ui, p: &Palette) -> El {

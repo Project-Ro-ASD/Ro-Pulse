@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Hava: `ro-pulse-weather` yardımcısı (bkz. docs/ARCHITECTURE.md §6).
 //!
-//! Yardımcı KDE'nin hava motorunu kullanır, ro-weather ile aynı konumu (`rorc [Weather] source`) okur, sonucu
+//! Yardımcı raporu Open-Meteo'dan alır, ro-weather ile aynı konumu (`rorc [Weather] source`) okur, sonucu
 //! tek bir JSON nesnesi olarak yazıp kapanır. Pulse onu yalnız hava sayfası açılınca ve önbellek 30 dakikadan
-//! eskiyse çalıştırır; arka planda çekim yok. Önbellek `~/.cache/ro-pulse/weather.json`.
+//! eskiyse çalıştırır; arka planda çekim yok. Önbellek `~/.cache/ro-pulse/weather.json`;
+//! hangi konum ve birim için alındığı da yazılır. Sistem Ayarları'nın Hava Durumu sayfası Pulse'a haber vermez, o
+//! yüzden `rorc` her açılışta okunur ve başka konumun raporu gösterilmez.
 
 use pulse_core::tr;
 use std::path::PathBuf;
@@ -11,6 +13,8 @@ use std::time::Duration;
 
 use pulse_core::event::{Weather, WeatherDay};
 use pulse_core::Event;
+use pulse_core::config::{system_config_dirs, user_config_dir};
+use pulse_core::ini::Ini;
 use serde::{Deserialize, Serialize};
 
 use crate::{Command, Msg, Sink, log};
@@ -38,6 +42,9 @@ struct WeatherJson {
     #[serde(default)]
     credit: String,
     fetched: u64,
+    /// Yalnız önbellekte: raporun alındığı konum ve birim (`place_key`).
+    #[serde(default)]
+    key: String,
 }
 
 impl From<WeatherJson> for Weather {
@@ -64,6 +71,35 @@ pub fn cache_path() -> Option<PathBuf> {
     crate::mpris::cache_dir().map(|d| d.join("weather.json"))
 }
 
+/// `rorc`'daki konum ve birim. Sıra yardımcının (KConfig) okumasıyla aynı: sistem dosyaları, üstünde kullanıcınınki.
+fn place_key() -> String {
+    let mut ini = Ini::default();
+    for dir in system_config_dirs().into_iter().rev().chain(user_config_dir()) {
+        if let Ok(t) = std::fs::read_to_string(dir.join("rorc")) {
+            ini.merge(Ini::parse(&t));
+        }
+    }
+    key_of(&ini)
+}
+
+fn key_of(ini: &Ini) -> String {
+    let get = |k| ini.get("Weather", k).unwrap_or_default().trim();
+    let unit = if get("temperatureUnit") == "1" { "F" } else { "C" };
+    format!("{unit} {}", get("source"))
+}
+
+/// Önbellekteki rapor; başka bir konum ya da birim içinse `None`.
+fn cached(json: &str, key: &str) -> Option<Weather> {
+    serde_json::from_str::<WeatherJson>(json).ok().filter(|w| w.key == key).map(Weather::from)
+}
+
+/// Yardımcının çıktısı, konumuyla birlikte önbelleğe yazılacak biçimde.
+fn with_key(json: &str, key: &str) -> Option<String> {
+    let mut w = serde_json::from_str::<WeatherJson>(json).ok()?;
+    w.key = key.to_owned();
+    serde_json::to_string(&w).ok()
+}
+
 /// Yardımcının yolu: `RO_PULSE_WEATHER`, sonra `/usr/libexec/ro-pulse-weather`, sonra `PATH`.
 fn helper() -> PathBuf {
     if let Some(p) = std::env::var_os("RO_PULSE_WEATHER") {
@@ -78,17 +114,28 @@ fn fetch() -> Result<String, String> {
     match out.status.code() {
         Some(0) => Ok(String::from_utf8_lossy(&out.stdout).into_owned()),
         Some(2) => Err(tr("No location chosen. Choose one in System Settings › Appearance & Style › Pulse.").into()),
-        _ => Err(String::from_utf8_lossy(&out.stderr).trim().to_owned()).map_err(|e: String| if e.is_empty() { tr("Could not get the weather").into() } else { e }),
+        _ => {
+            log("hava", String::from_utf8_lossy(&out.stderr).trim());
+            Err(tr("Could not get the weather. Check the network connection.").into())
+        }
     }
 }
 
 pub async fn run(sink: Sink, commands: async_channel::Receiver<Command>) {
+    // Arayüzde duran raporun konumu.
+    let mut shown: Option<String> = None;
     while let Ok(cmd) = commands.recv().await {
         if !matches!(cmd, Command::FetchWeather) {
             continue;
         }
         let now = pulse_core::pulse::unix_now();
-        if let Some(cached) = cache_path().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| parse(&t).ok()) {
+        let key = place_key();
+        if shown.as_ref().is_some_and(|s| *s != key) {
+            sink(Msg::Event(Event::WeatherReset));
+            shown = None;
+        }
+        if let Some(cached) = cache_path().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| cached(&t, &key)) {
+            shown = Some(key.clone());
             if now.saturating_sub(cached.fetched) < FRESH {
                 sink(Msg::Event(Event::WeatherLoaded(cached)));
                 continue;
@@ -101,8 +148,9 @@ pub async fn run(sink: Sink, commands: async_channel::Receiver<Command>) {
             Ok((json, w)) => {
                 if let Some(p) = cache_path() {
                     let _ = std::fs::create_dir_all(p.parent().unwrap_or(&p));
-                    let _ = std::fs::write(p, json);
+                    let _ = std::fs::write(p, with_key(&json, &key).unwrap_or(json));
                 }
+                shown = Some(key);
                 sink(Msg::Event(Event::WeatherLoaded(w)));
             }
             Err(e) => {
@@ -122,10 +170,24 @@ mod tests {
     fn json_okunur() {
         let w = super::parse(
             r#"{"place":"Ankara","icon":"weather-showers","condition":"Sağanak","temperature":9.0,"feels_like":6.0,"unit":"°C",
-               "days":[{"day":"Cum","icon":"weather-clouds","high":10.0,"low":null}],"credit":"BBC Weather","fetched":1797500000}"#,
+               "days":[{"day":"Cum","icon":"weather-clouds","high":10.0,"low":null}],"credit":"Open-Meteo.com (CC BY 4.0)","fetched":1797500000}"#,
         )
         .unwrap();
         assert_eq!(w.place, "Ankara");
         assert_eq!(w.days[0].low, None);
+    }
+
+    #[test]
+    fn baska_konumun_onbellegi_gosterilmez() {
+        let key = |t: &str| super::key_of(&super::Ini::parse(t));
+        let ist = key("[Weather]\nsource=openmeteo|41.0138|28.9497|İstanbul\n");
+        let ank = key("[Weather]\nsource=openmeteo|39.9199|32.8543|Ankara\n");
+        let ist_f = key("[Weather]\nsource=openmeteo|41.0138|28.9497|İstanbul\ntemperatureUnit=1\n");
+        let json = r#"{"place":"İstanbul","icon":"","condition":"","temperature":1.5,"feels_like":null,"unit":"°C","fetched":5}"#;
+        let stored = super::with_key(json, &ist).unwrap();
+        assert_eq!(super::cached(&stored, &ist).unwrap().temperature, Some(1.5));
+        assert!(super::cached(&stored, &ank).is_none());
+        assert!(super::cached(&stored, &ist_f).is_none());
+        assert!(super::cached(json, &ist).is_none(), "0.1.8'in konumsuz önbelleği");
     }
 }

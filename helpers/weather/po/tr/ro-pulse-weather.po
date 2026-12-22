@@ -1,0 +1,118 @@
+# SPDX-FileCopyrightText: 2026 Project Ro-ASD
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: ro-pulse-weather\n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgctxt "weather condition"
+msgid "Clear sky"
+msgstr "Açık"
+
+msgctxt "weather condition"
+msgid "Mainly clear"
+msgstr "Çoğunlukla açık"
+
+msgctxt "weather condition"
+msgid "Partly cloudy"
+msgstr "Parçalı bulutlu"
+
+msgctxt "weather condition"
+msgid "Overcast"
+msgstr "Kapalı"
+
+msgctxt "weather condition"
+msgid "Fog"
+msgstr "Sis"
+
+msgctxt "weather condition"
+msgid "Depositing rime fog"
+msgstr "Kırağılı sis"
+
+msgctxt "weather condition"
+msgid "Light drizzle"
+msgstr "Hafif çisenti"
+
+msgctxt "weather condition"
+msgid "Moderate drizzle"
+msgstr "Orta çisenti"
+
+msgctxt "weather condition"
+msgid "Dense drizzle"
+msgstr "Yoğun çisenti"
+
+msgctxt "weather condition"
+msgid "Freezing drizzle"
+msgstr "Dondurucu çisenti"
+
+msgctxt "weather condition"
+msgid "Slight rain"
+msgstr "Hafif yağmur"
+
+msgctxt "weather condition"
+msgid "Moderate rain"
+msgstr "Orta yağmur"
+
+msgctxt "weather condition"
+msgid "Heavy rain"
+msgstr "Şiddetli yağmur"
+
+msgctxt "weather condition"
+msgid "Freezing rain"
+msgstr "Dondurucu yağmur"
+
+msgctxt "weather condition"
+msgid "Slight snow"
+msgstr "Hafif kar"
+
+msgctxt "weather condition"
+msgid "Moderate snow"
+msgstr "Orta kar"
+
+msgctxt "weather condition"
+msgid "Heavy snow"
+msgstr "Yoğun kar"
+
+msgctxt "weather condition"
+msgid "Snow grains"
+msgstr "Kar taneleri"
+
+msgctxt "weather condition"
+msgid "Slight rain showers"
+msgstr "Hafif yağmur sağanağı"
+
+msgctxt "weather condition"
+msgid "Moderate rain showers"
+msgstr "Orta yağmur sağanağı"
+
+msgctxt "weather condition"
+msgid "Violent rain showers"
+msgstr "Şiddetli yağmur sağanağı"
+
+msgctxt "weather condition"
+msgid "Slight snow showers"
+msgstr "Hafif kar sağanağı"
+
+msgctxt "weather condition"
+msgid "Heavy snow showers"
+msgstr "Yoğun kar sağanağı"
+
+msgctxt "weather condition"
+msgid "Thunderstorm"
+msgstr "Gök gürültülü fırtına"
+
+msgctxt "weather condition"
+msgid "Thunderstorm with slight hail"
+msgstr "Hafif dolulu gök gürültülü fırtına"
+
+msgctxt "weather condition"
+msgid "Thunderstorm with heavy hail"
+msgstr "Şiddetli dolulu gök gürültülü fırtına"
+
+msgctxt "weather condition"
+msgid "Unknown"
+msgstr "Bilinmiyor"

@@ -11,9 +11,8 @@ SUDO=""
 [[ "$(id -u)" == "0" ]] || SUDO="sudo"
 ${SUDO} dnf install -y --setopt=install_weak_deps=False \
     cargo rust clippy gcc gcc-c++ cmake ninja-build extra-cmake-modules gettext desktop-file-utils python3 \
-    'cmake(Qt6Core)' 'cmake(Qt6DBus)' 'cmake(Qt6Qml)' 'cmake(Qt6Quick)' \
-    'cmake(KF6Config)' 'cmake(KF6CoreAddons)' 'cmake(KF6I18n)' 'cmake(KF6KCMUtils)' 'cmake(KF6UnitConversion)' \
-    'cmake(Plasma5Support)' >/dev/null
+    'cmake(Qt6Core)' 'cmake(Qt6DBus)' 'cmake(Qt6Network)' 'cmake(Qt6Qml)' 'cmake(Qt6Quick)' \
+    'cmake(KF6Config)' 'cmake(KF6CoreAddons)' 'cmake(KF6I18n)' 'cmake(KF6KCMUtils)' >/dev/null
 
 python3 tools/validate-roasd-app.py
 desktop-file-validate data/org.projectro.Pulse.desktop

@@ -46,7 +46,6 @@ pub fn turkish(en: &str) -> Option<&'static str> {
         "No notifications" => "Bildirim yok",
         "Remove" => "Kaldır",
         "Loading the weather…" => "Hava durumu yükleniyor…",
-        "KDE weather" => "KDE hava durumu",
         "Clipboard" => "Pano",
         "Clipboard is empty" => "Pano boş",
         "Copied again" => "Alındı",
@@ -66,7 +65,9 @@ pub fn turkish(en: &str) -> Option<&'static str> {
         "No location chosen. Choose one in System Settings › Appearance & Style › Pulse." => {
             "Konum seçilmedi. Sistem Ayarları › Görünüş ve Stil › Ro Pulse'tan seçin."
         }
-        "Could not get the weather" => "Hava alınamadı",
+        "Could not get the weather. Check the network connection." => {
+            "Hava durumu alınamadı. Ağ bağlantısını denetleyin."
+        }
         "min" => "dk",
         "h" => "sa",
         "d" => "gün",

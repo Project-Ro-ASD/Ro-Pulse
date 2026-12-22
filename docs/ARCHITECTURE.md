@@ -107,14 +107,16 @@ bir katman yüzeyine önerilen boyut, `areas.rs`). Ekranların adı ve yeri `wl_
 
 ## 6. Hava durumu (karar 2026-12-18)
 
-- `ro-pulse-weather`: KDE'nin hava motorunu (`plasma5support`, `weather` motoru) kullanan küçük bir C++
-  programı. ro-weather ile aynı ayarı okur (`~/.config/rorc` → `[Weather] source`, örnek
-  `bbcukmet|weather|Ankara, Turkey, TR|323786`), sonucu JSON olarak yazıp kapanır.
+- `ro-pulse-weather`: raporu Open-Meteo'dan alan (Qt Network) küçük bir C++ programı. ro-weather ile aynı ayarı
+  okur (`~/.config/rorc` → `[Weather] source`, örnek `openmeteo|41.0138|28.9497|İstanbul`), sonucu JSON olarak
+  yazıp kapanır. 0.1.8'e kadar KDE'nin hava motoru (BBC) kullanılıyordu; ro-weather Open-Meteo'ya geçince ortak
+  konum tanınmaz oldu, Pulse da geçti (2026-12-22).
 - Pulse onu **yalnız hava sayfası açılınca ve önbellek 30 dakikadan eskiyse** çalıştırır. Süreç 1-2 saniye
-  yaşar; bellekte sürekli yer tutmaz. Önbellek `~/.cache/ro-pulse/weather.json`.
-- Sağlayıcı, konum ve birim ro-weather ile aynıdır; yeni bir servis, anahtar ya da gizlilik kararı gerekmez.
-  Kaynak gösterme metni motordan gelir.
-- **VM'de doğrulanacak:** motorun pencere açmayan bir programda çalışması.
+  yaşar; bellekte sürekli yer tutmaz. Önbellek `~/.cache/ro-pulse/weather.json`; konumu ve birimi de tutar.
+  `rorc` her açılışta okunur, konum ya da birim değiştiyse önbellek kullanılmaz (Hava Durumu ayar sayfası
+  Pulse'a haber vermez).
+- Sağlayıcı, konum ve birim ro-weather ile aynıdır; API anahtarı yok. Rapor isteğinde yalnız koordinat gider.
+  Kaynak gösterme metni: Open-Meteo.com (CC BY 4.0).
 
 ## 7. Sonraki aşama (karar ölçümden sonra)
 

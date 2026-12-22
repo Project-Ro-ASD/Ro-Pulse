@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 cmake_minimum_required(VERSION 3.20)
-project(ro-pulse-weather VERSION 0.1.9 LANGUAGES CXX)
+project(ro-pulse-weather VERSION 0.1.10 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,14 +15,13 @@ include(KDECMakeSettings)
 include(KDECompilerSettings NO_POLICY_SCOPE)
 include(ECMAddTests)
 
-find_package(Qt6 6.6 REQUIRED COMPONENTS Core)
+find_package(Qt6 6.6 REQUIRED COMPONENTS Core Network)
 
 find_package(KF6 6.0 REQUIRED COMPONENTS Config I18n)
-find_package(Plasma5Support 6.0 REQUIRED)
 
 set(CMAKE_AUTOMOC ON)
 
-# Motordan gelen veriyi JSON'a çeviren saf kod; hem program hem test kullanır.
+# Open-Meteo yanıtlarını JSON'a çeviren saf kod; hem program hem test kullanır.
 add_library(ropulseweather_parse STATIC weatherjson.cpp)
 target_link_libraries(ropulseweather_parse PUBLIC Qt6::Core)
 
@@ -32,15 +31,24 @@ target_link_libraries(ro-pulse-weather PRIVATE
     Qt6::Core
     KF6::ConfigCore
     KF6::I18n
-    Plasma::Plasma5Support
+    Qt6::Network
 )
 
+target_compile_definitions(ro-pulse-weather PRIVATE RO_PULSE_VERSION="${PROJECT_VERSION}")
+
+ki18n_install(po)
 install(TARGETS ro-pulse-weather ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 
 if(BUILD_TESTING)
-    find_package(Qt6 REQUIRED COMPONENTS Test)
+    find_package(Qt6 REQUIRED COMPONENTS Network Test)
     ecm_add_test(weatherjsontest.cpp
         TEST_NAME weatherjsontest
         LINK_LIBRARIES ropulseweather_parse Qt6::Test
     )
+    ecm_add_test(weatherclitest.cpp
+        TEST_NAME weatherclitest
+        LINK_LIBRARIES Qt6::Core Qt6::Network Qt6::Test
+    )
+    target_compile_definitions(weatherclitest PRIVATE HELPER="$<TARGET_FILE:ro-pulse-weather>")
+    add_dependencies(weatherclitest ro-pulse-weather)
 endif()

@@ -489,6 +489,11 @@ impl Pulse {
                 self.weather_error = None;
                 true
             }
+            Event::WeatherReset => {
+                self.weather = None;
+                self.weather_error = None;
+                true
+            }
             Event::WeatherFailed(e) => {
                 self.weather_error = Some(e);
                 true
