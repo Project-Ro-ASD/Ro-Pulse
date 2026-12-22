@@ -25,11 +25,13 @@ use crate::ui::Ui;
 
 /// Overlay yüzeyinin boyutu: en büyük durum (açık ada + görünmez payı, baloncuk, gölge). Saydam kalan yer
 /// tıklamayı alttaki pencereye geçirir; yalnız ada (açıkken görünmez payıyla) tıklama alır.
-const SURFACE: (f32, f32) = (style::XW + 2.0 * ui::MARGIN + 4.0, 420.0);
+pub const SURFACE: (f32, f32) = (style::XW + 2.0 * ui::MARGIN + 4.0, 420.0);
 
 /// Katman yüzeylerinin ad alanı (KWin'de pencere türü), bkz. `main`.
 const LAYER_NAMESPACE: &str = "dock";
 
+/// Yüzeyin ekrandaki boyutu. "Boyut" ayarı adayı bütünüyle ölçekler (`Cx::zoom`); görünümler ölçeksiz
+/// birimlerle çizer, ekranla ilgili hesaplar (yer, dışarı tıklama deliği, sürükleme) gerçek pikselle yapılır.
 pub fn surface_size(c: &Config) -> (f32, f32) {
     let k = c.size.scale();
     (SURFACE.0 * k, SURFACE.1 * k)

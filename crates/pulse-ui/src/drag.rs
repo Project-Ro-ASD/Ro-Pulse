@@ -31,10 +31,14 @@ pub struct Ghost {
     pub face: Option<Box<Ui>>,
 }
 
-pub fn ghost_view(g: &Ghost, _: &mut Cx<Ghost>) -> El {
+pub fn ghost_view(g: &Ghost, cx: &mut Cx<Ghost>) -> El {
     let root = el().key("ghost").w_full().h_full();
     match &g.face {
-        Some(s) => root.child(crate::views::face(s).absolute(PAD, PAD)),
+        Some(s) => {
+            let k = s.pulse.config.size.scale();
+            cx.zoom(k);
+            root.child(crate::views::face(s).absolute(PAD / k, PAD / k))
+        }
         None => root,
     }
 }
@@ -65,10 +69,10 @@ impl Carry {
 }
 
 /// `spot`'taki adanın masaüstündeki sol üst köşesi.
-fn landing(spot: Spot, area: Rect, (w, h): (f32, f32)) -> (f32, f32) {
+fn landing(spot: Spot, area: Rect, (w, h): (f32, f32), top: f32) -> (f32, f32) {
     let y = match spot.edge {
-        Edge::Top => area.y + style::TOP,
-        Edge::Bottom => area.y + area.h - style::TOP - h,
+        Edge::Top => area.y + top,
+        Edge::Bottom => area.y + area.h - top - h,
     };
     (area.x + spot.left(area.w, w), y)
 }
@@ -108,7 +112,8 @@ impl Ui {
         }
         // Açık ada küçülüp imlece takılır.
         self.close();
-        let Some(size) = style::compact_size(self.pulse.view()) else { return };
+        let k = self.pulse.config.size.scale();
+        let Some(size) = style::compact_size(self.pulse.view()).map(|(w, h)| (w * k, h * k)) else { return };
         let (Some(out), Some(area)) = (self.output(), self.area_of_output()) else { return };
         let home = (out.rect.x, out.rect.y);
         let spot = Spot::of(&self.pulse.config);
@@ -134,8 +139,9 @@ impl Ui {
     }
 
     fn carry_move(&mut self, d: &Gesture) {
+        let k = self.pulse.config.size.scale();
         let Some(c) = self.carry.as_mut().filter(|c| c.settle.is_none()) else { return };
-        let [px, py] = d.window_point();
+        let [px, py] = d.window_point().map(|v| v * k);
         c.pos = (c.origin.0 + px - c.grab.0, c.origin.1 + py - c.grab.1);
         if let Some(ghost) = &self.ghost {
             ghost.set_placement(Some(c.placement()));
@@ -158,7 +164,7 @@ impl Ui {
             self.place();
         }
         let Some(area) = self.area_of_output() else { return self.carry_abort() };
-        let to = landing(Spot::of(&self.pulse.config), area, size);
+        let to = landing(Spot::of(&self.pulse.config), area, size, style::TOP * self.pulse.config.size.scale());
         if let Some(c) = &mut self.carry {
             c.settle = Some((pos, to, Instant::now()));
         }
