@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use pulse_core::{Animation, Config, Edge, Expand, Output, Page, Pulse, Rect, Spot, View, dock};
 use pulse_sources::{Command, Control, Msg, Sources};
-use rune::{Color, Cx, El, Image, ImageCache, OverlayHandle, col, el};
+use rune::{Color, Cx, El, Image, ImageCache, ImageLimits, OverlayHandle, col, el};
 
 use crate::drag::{Carry, Ghost};
 use crate::sched::Sched;
@@ -86,6 +86,10 @@ const RETREAT: Duration = Duration::from_millis(450);
 const CLOSE_DELAY: Duration = Duration::from_millis(1500);
 /// Açık adanın çevresindeki görünmez pay: içindeki imleç ve tıklamalar adayı kapatmaz, dışına tıklamak kapatır.
 pub const MARGIN: f32 = 50.0;
+/// Bundan çok pikselli kapak çözülmez (çözülmüş hali bellekte 64 MB); müzik kapaksız gösterilir.
+const ART_SOURCE_PIXELS: u64 = 4096 * 4096;
+/// Zemindeki kapağın en uzun kenarı (piksel).
+const ART_BACKGROUND: f32 = 1024.0;
 
 pub struct Ui {
     pub pulse: Pulse,
@@ -97,7 +101,7 @@ pub struct Ui {
     /// Bildirim uygulama simgeleri ve hava simgeleri (ad → görsel).
     pub named: HashMap<String, Image>,
     art_path: Option<PathBuf>,
-    /// (küçük kapak, bulanık zemin için çok küçük kapak)
+    /// (küçük kapak, zemindeki büyük kapak)
     pub art: Option<(Image, Image)>,
     shown: bool,
     hover_open_at: Option<Instant>,
@@ -293,7 +297,13 @@ impl Ui {
         }
         self.art_path = path.clone();
         self.art = match (path, &self.cache) {
-            (Some(p), Some(cache)) => Some((cache.file(&p, 52.0, 2.0), cache.file(&p, 6.0, 1.0))),
+            (Some(p), Some(cache)) => {
+                let limits = ImageLimits::new().with_max_source_pixels(ART_SOURCE_PIXELS);
+                Some((
+                    cache.file_scaled_with_limits(&p, 52.0, 2.0, limits),
+                    cache.file_scaled_with_limits(&p, ART_BACKGROUND, 1.0, limits),
+                ))
+            }
             _ => None,
         };
     }
