@@ -88,7 +88,8 @@ KCM.SimpleKCM {
             spacing: Kirigami.Units.smallSpacing
 
             GridLayout {
-                columns: 4
+                // Fewer columns in a narrow window or at a high scale
+                columns: root.width >= Kirigami.Units.gridUnit * 28 ? 4 : 2
                 rowSpacing: Kirigami.Units.smallSpacing
                 columnSpacing: Kirigami.Units.smallSpacing
 
