@@ -342,10 +342,11 @@ impl Ui {
         self.output().map(|o| self.area_of(o))
     }
 
-    /// `w` genişliğindeki adanın yüzeydeki sol kenarı.
+    /// `w` genişliğindeki adanın yüzeydeki sol kenarı, ölçeksiz birimle.
     pub fn pad(&self, w: f32) -> f32 {
         let c = &self.pulse.config;
-        Spot::of(c).pad(self.area_of_output().map(|a| a.w), crate::surface_size(c).0, w)
+        let k = c.size.scale();
+        Spot::of(c).pad(self.area_of_output().map(|a| a.w), crate::surface_size(c).0, w * k) / k
     }
 
     /// Yüzeyleri ayardaki yere koyar.
@@ -580,7 +581,8 @@ impl Ui {
 
     /// Açık adanın (görünmez payıyla) yeni yeri.
     pub fn set_area(&mut self, rect: [f32; 4]) {
-        self.area = Some(rect);
+        let k = self.pulse.config.size.scale();
+        self.area = Some(rect.map(|v| v * k));
         self.sync_outside();
     }
 
