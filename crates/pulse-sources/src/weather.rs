@@ -7,6 +7,7 @@
 //! hangi konum ve birim için alındığı da yazılır. Sistem Ayarları'nın Hava Durumu sayfası Pulse'a haber vermez, o
 //! yüzden `rorc` her açılışta okunur ve başka konumun raporu gösterilmez.
 
+use pulse_core::tr;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -112,10 +113,10 @@ fn fetch() -> Result<String, String> {
     let out = std::process::Command::new(helper()).output().map_err(|e| format!("ro-pulse-weather çalıştırılamadı: {e}"))?;
     match out.status.code() {
         Some(0) => Ok(String::from_utf8_lossy(&out.stdout).into_owned()),
-        Some(2) => Err("Konum seçilmedi. Sistem Ayarları › Görünüş ve Stil › Ro Pulse'tan seçin.".into()),
+        Some(2) => Err(tr("No location chosen. Choose one in System Settings › Appearance & Style › Pulse.").into()),
         _ => {
             log("hava", String::from_utf8_lossy(&out.stderr).trim());
-            Err("Hava durumu alınamadı. Ağ bağlantısını denetleyin.".into())
+            Err(tr("Could not get the weather. Check the network connection.").into())
         }
     }
 }

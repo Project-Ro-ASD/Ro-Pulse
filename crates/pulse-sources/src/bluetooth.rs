@@ -4,6 +4,7 @@
 //! Yalnız ses cihazları (kulaklık, hoparlör) gösterilir; fare ve klavye gösterilmez. Açılışta zaten bağlı
 //! olan cihazlar için gösterge çıkmaz: yalnız `Device1.Connected` false → true geçişinde.
 
+use pulse_core::tr;
 use std::collections::HashMap;
 
 use pulse_core::event::{Device, DeviceKind};
@@ -65,7 +66,7 @@ async fn follow(conn: zbus::Connection, sink: Sink, signals: async_channel::Rece
                     .get("Alias")
                     .or_else(|| dev.get("Name"))
                     .and_then(|v| <&str>::try_from(v).ok())
-                    .unwrap_or("Bluetooth cihazı")
+                    .unwrap_or(tr("Bluetooth device"))
                     .to_owned();
                 let battery = props
                     .get(InterfaceName::from_static_str_unchecked("org.bluez.Battery1"), "Percentage")

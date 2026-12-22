@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Adanın görünümleri: prototype/ro-pulse-v3.html'deki durumların Rune karşılıkları.
 
+use pulse_core::tr;
 use std::time::Instant;
 
 use pulse_core::{Art, Edge, Page, Position, View};
@@ -196,7 +197,7 @@ fn idle(s: &Ui, p: &Palette) -> El {
 fn titles(s: &Ui) -> (String, String) {
     match &s.pulse.music {
         Some(m) => (m.title.clone(), m.artist.clone()),
-        None => ("Çalan bir şey yok".into(), String::new()),
+        None => (tr("Nothing playing").into(), String::new()),
     }
 }
 
@@ -253,7 +254,7 @@ fn level(s: &Ui, p: &Palette, key: &str, value: u8) -> El {
 
 fn microphone(s: &Ui, p: &Palette) -> El {
     let off = s.pulse.microphone == 0;
-    line(s, p, if off { "micoff" } else { "mic" }, if off { "Mikrofon kapalı" } else { "Mikrofon açık" }, None)
+    line(s, p, if off { "micoff" } else { "mic" }, if off { tr("Microphone off") } else { tr("Microphone on") }, None)
         .key(if off { "mic-off" } else { "mic-on" })
 }
 
@@ -318,7 +319,7 @@ fn preview(text: &str) -> String {
 
 fn clipboard_flash(s: &Ui, p: &Palette) -> El {
     let first = s.pulse.clipboard.iter().find(|c| !c.pinned).map(|c| preview(&c.text)).unwrap_or_default();
-    compact_row().child(icon(s, "clip", 16.0, p.fg)).child(label("Kopyalandı", p.dim)).child(label(first, p.fg).truncate().shrink().grow(1.0))
+    compact_row().child(icon(s, "clip", 16.0, p.fg)).child(label(tr("Copied"), p.dim)).child(label(first, p.fg).truncate().shrink().grow(1.0))
 }
 
 fn device(s: &Ui, p: &Palette) -> El {
@@ -349,10 +350,10 @@ fn ago(t: u64) -> String {
     let now = pulse_core::pulse::unix_now();
     let d = now.saturating_sub(t);
     match d {
-        0..=59 => "şimdi".into(),
-        60..=3599 => format!("{} dk", d / 60),
-        3600..=86_399 => format!("{} sa", d / 3600),
-        _ => format!("{} gün", d / 86_400),
+        0..=59 => tr("now").into(),
+        60..=3599 => format!("{} {}", d / 60, tr("min")),
+        3600..=86_399 => format!("{} {}", d / 3600, tr("h")),
+        _ => format!("{} {}", d / 86_400, tr("d")),
     }
 }
 
@@ -405,7 +406,7 @@ fn notification_card(s: &Ui, p: &Palette) -> El {
         .center()
         .hover_fill(p.hover)
         .role("button")
-        .label("Kapat")
+        .label(tr("Close"))
         .on_press(|s: &mut Ui| {
             s.pulse.dismiss_popup();
             s.after();
@@ -498,7 +499,7 @@ fn music_page(s: &Ui, p: &Palette) -> El {
 fn progress(s: &Ui, p: &Palette, pos: i64, len: i64, seekable: bool) -> El {
     let time = |t: String| text(t).font(CAPTION).color(p.dim).font_features(TNUM);
     if len <= 0 {
-        return row().w_full().justify_center().child(time(format!("{} · Süre bilinmiyor", m_ss(pos))));
+        return row().w_full().justify_center().child(time(format!("{} · {}", m_ss(pos), tr("Unknown length"))));
     }
     let frac = s.scrub.unwrap_or((pos as f32 / len as f32).clamp(0.0, 1.0));
     let shown = if s.scrub.is_some() { (f64::from(frac) * len as f64) as i64 } else { pos };
@@ -510,7 +511,7 @@ fn progress(s: &Ui, p: &Palette, pos: i64, len: i64, seekable: bool) -> El {
     if seekable {
         track = track
             .role("slider")
-            .label("Parçadaki konum")
+            .label(tr("Track position"))
             .cursor(rune::Cursor::Pointer)
             .on_drag(|s: &mut Ui, d, _| match d.phase {
                 rune::Phase::Down | rune::Phase::Move => s.scrub_to(d.x / d.w.max(1.0)),
@@ -530,7 +531,7 @@ fn notifications_page(s: &Ui, p: &Palette) -> El {
         .gap(8.0)
         .items_center()
         .fill(header_bg)
-        .child(text("Bildirimler").font(type_::TITLE).color(Color::WHITE).grow(1.0))
+        .child(text(tr("Notifications")).font(type_::TITLE).color(Color::WHITE).grow(1.0))
         .child(
             row()
                 .key("dnd")
@@ -542,14 +543,14 @@ fn notifications_page(s: &Ui, p: &Palette) -> El {
                 .fill(if dnd { p.acc } else { Color::WHITE.alpha(0.14) })
                 .role("switch")
                 .checked(dnd)
-                .label("Rahatsız etme")
+                .label(tr("Do not disturb"))
                 .on_press(move |s: &mut Ui| {
                     s.send(Command::SetDoNotDisturb(!dnd));
                     s.pulse.dnd = !dnd;
                     s.after();
                 })
                 .child(icon(s, "moon", 13.0, if dnd { p.on_acc } else { Color::WHITE }))
-                .child(label("Rahatsız etme", if dnd { p.on_acc } else { Color::WHITE })),
+                .child(label(tr("Do not disturb"), if dnd { p.on_acc } else { Color::WHITE })),
         )
         .child(
             row()
@@ -568,11 +569,11 @@ fn notifications_page(s: &Ui, p: &Palette) -> El {
                     s.pulse.clear_notifications();
                     s.after();
                 })
-                .child(label("Temizle", Color::WHITE)),
+                .child(label(tr("Clear"), Color::WHITE)),
         );
 
     let list = if s.pulse.notifications.is_empty() {
-        col().w_full().py(24.0).items_center().child(label("Bildirim yok", p.dim))
+        col().w_full().py(24.0).items_center().child(label(tr("No notifications"), p.dim))
     } else {
         // Uygulamaya göre gruplar, sıra korunur.
         let mut groups: Vec<(String, Vec<&pulse_core::Notification>)> = Vec::new();
@@ -598,7 +599,7 @@ fn notifications_page(s: &Ui, p: &Palette) -> El {
                     .center()
                     .hover_fill(p.hover)
                     .role("button")
-                    .label("Kaldır")
+                    .label(tr("Remove"))
                     .on_press(move |s: &mut Ui| {
                         s.send(Command::CloseNotification(id));
                         s.pulse.remove_notification(id);
@@ -629,7 +630,7 @@ fn notifications_page(s: &Ui, p: &Palette) -> El {
 
 fn weather_page(s: &Ui, p: &Palette) -> El {
     let Some(w) = &s.pulse.weather else {
-        let msg = s.pulse.weather_error.clone().unwrap_or_else(|| "Hava durumu yükleniyor…".into());
+        let msg = s.pulse.weather_error.clone().unwrap_or_else(|| tr("Loading the weather…").into());
         return col().w_full().padding(16.0).gap(6.0).items_center().child(icon(s, "cloud", 28.0, p.dim)).child(label(msg, p.dim).wrap().align(rune::Align::Center));
     };
     let t = |v: Option<f32>| v.map(|x| format!("{x:.0}°")).unwrap_or_else(|| "–".into());
@@ -668,7 +669,7 @@ fn clipboard_page(s: &Ui, p: &Palette) -> El {
     let items: Vec<_> = s.pulse.clipboard.iter().take(5).cloned().collect();
     let header = row()
         .items_center()
-        .child(text("Pano").font(type_::TITLE).color(p.fg).grow(1.0))
+        .child(text(tr("Clipboard")).font(type_::TITLE).color(p.fg).grow(1.0))
         .child(
             row()
                 .key("clip-clear")
@@ -684,11 +685,11 @@ fn clipboard_page(s: &Ui, p: &Palette) -> El {
                     s.pulse.clear_clipboard();
                     s.after();
                 })
-                .child(label("Temizle", p.fg)),
+                .child(label(tr("Clear"), p.fg)),
         );
     let mut list = col().w_full().gap(4.0);
     if items.is_empty() {
-        list = list.child(row().w_full().py(16.0).justify_center().child(label("Pano boş", p.dim)));
+        list = list.child(row().w_full().py(16.0).justify_center().child(label(tr("Clipboard is empty"), p.dim)));
     }
     for (i, item) in items.into_iter().enumerate() {
         let taken = s.taken.as_ref().is_some_and(|(t, _)| *t == item.text);
@@ -709,7 +710,7 @@ fn clipboard_page(s: &Ui, p: &Palette) -> El {
                 .hover_fill(p.hover)
                 .role("button")
                 .on_press(move |s: &mut Ui| s.take_clip(text_take.clone()))
-                .child(label(if taken { "Alındı".to_owned() } else { first_line }, p.fg).truncate().shrink().grow(1.0))
+                .child(label(if taken { tr("Copied again").to_owned() } else { first_line }, p.fg).truncate().shrink().grow(1.0))
                 .child(
                     row()
                         .key(format!("pin-{i}"))
@@ -718,7 +719,7 @@ fn clipboard_page(s: &Ui, p: &Palette) -> El {
                         .center()
                         .hover_fill(p.hover)
                         .role("button")
-                        .label("Sabitle")
+                        .label(tr("Pin"))
                         .on_press(move |s: &mut Ui| {
                             s.pulse.toggle_pin(&text_pin);
                             s.after();
@@ -751,7 +752,7 @@ fn timer_page(s: &Ui, p: &Palette) -> El {
                 s.pulse.timer_start(std::time::Duration::from_secs(m * 60), Instant::now());
                 s.after();
             })
-            .child(label(format!("{m} dk"), p.fg))
+            .child(label(format!("{m} {}", tr("min")), p.fg))
     };
     let big = text(if has { mmss(left) } else { "00:00".into() }).font(RING).color(if has { p.warm } else { p.dim }).font_features(TNUM);
     let ring = el()
@@ -779,7 +780,7 @@ fn timer_page(s: &Ui, p: &Palette) -> El {
                             s.pulse.timer_toggle(Instant::now());
                             s.after();
                         })
-                        .child(label(if running { "Duraklat" } else { "Sürdür" }, p.on_acc)),
+                        .child(label(if running { tr("Pause") } else { tr("Resume") }, p.on_acc)),
                 )
                 .child(
                     row()
@@ -794,7 +795,7 @@ fn timer_page(s: &Ui, p: &Palette) -> El {
                             s.pulse.timer_cancel();
                             s.after();
                         })
-                        .child(label("İptal", p.fg)),
+                        .child(label(tr("Cancel"), p.fg)),
                 ),
         );
     }
