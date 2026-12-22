@@ -544,7 +544,7 @@ KCM.SimpleKCM {
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
             opacity: 0.7
-            text: i18nc("@info", "The location is shared with the Ro weather widget. Weather data comes from KDE's weather service.")
+            text: i18nc("@info", "The location is shared with the Ro weather widget. Weather data by Open-Meteo.com (CC BY 4.0).")
         }
     }
 

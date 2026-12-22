@@ -6,59 +6,75 @@
 
 #pragma once
 
-#include <QDate>
+#include <QByteArray>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QList>
 #include <QLocale>
 #include <QString>
-#include <QVariantMap>
+#include <QUrl>
 
 #include <functional>
+#include <optional>
 
-// KDE hava motorunun (plasma5support "weather") verisini Pulse'un beklediği JSON'a çevirir.
-// Burada ağ, motor ya da ayar dosyası yok; yalnız veri dönüşümü (test edilebilsin diye).
+// Open-Meteo yanıtlarını Pulse'un beklediği JSON'a çevirir. Ağ ve ayar dosyası yok; yalnız veri dönüşümü (test
+// edilebilsin diye). Kaynak biçimi, simgeler ve koşul metinleri ro-weather'ın openmeteo.js'iyle aynıdır.
 namespace RoPulseWeather
 {
+
+// Pulse'a gösterilecek en çok gün sayısı (bugün dahil).
+inline constexpr int MaxDays = 4;
+
+inline constexpr QLatin1StringView Credit("Open-Meteo.com (CC BY 4.0)");
 
 enum class Unit {
     Celsius,
     Fahrenheit,
 };
 
+struct Place {
+    QString name;
+    // "İstanbul, Türkiye": ad, bölge, ülke.
+    QString label;
+    QString countryCode;
+    double latitude = 0;
+    double longitude = 0;
+};
+
 struct Options {
     Unit unit = Unit::Celsius;
-    // Tahmin günü 0'ın tarihi; gün adları buradan hesaplanır.
-    QDate today;
     QLocale locale;
     // Verinin alındığı an (UNIX sn).
     qint64 fetched = 0;
-    // Motor "Place" vermezse kullanılacak ad (kaynaktaki yer adı).
-    QString fallbackPlace;
-    // Motorun İngilizce koşul metnini çevirir; boşsa metin olduğu gibi kalır.
+    QString place;
+    // İngilizce koşul metnini çevirir; boşsa metin olduğu gibi kalır.
     std::function<QString(const QString &)> translateCondition;
 };
 
-// Pulse'a gösterilecek en çok gün sayısı (bugün dahil).
-inline constexpr int MaxDays = 4;
+// rorc [Weather] source: "openmeteo|<enlem>|<boylam>|<görünen ad>".
+QString formatCoordinate(double value);
+QString makeSource(const Place &place);
+std::optional<Place> parseSource(const QString &source);
 
-// Kaynaktan bir hava raporu geldi mi (gözlem ya da tahmin).
-bool isReport(const QVariantMap &data);
+// KDE motorundan kalan eski kaynak: "bbcukmet|weather|Ankara, Turkey, TR|323786". Adı (ilk parça) ve varsa ülke kodu.
+std::optional<Place> parseLegacySource(const QString &source);
+
+QUrl forecastUrl(const QString &base, const Place &place);
+QUrl searchUrl(const QString &base, const QString &text, const QString &language);
+
+// Yer araması yanıtı. Bozuksa boş; sonuç yoksa boş liste.
+std::optional<QList<Place>> parseSearch(const QByteArray &json);
+// Pulse ayar sayfası için: [{"name", "source"}].
+QJsonArray placesToJson(const QList<Place> &places);
+// Aynı ülkedeki ilk yer, yoksa ilk sonuç.
+std::optional<Place> bestMatch(const QList<Place> &places, const QString &countryCode);
 
 // Pulse'un Weather yapısıyla aynı alanlar: place, icon, condition, temperature, feels_like, unit, days, credit, fetched.
-QJsonObject weatherToJson(const QVariantMap &data, const Options &options);
+// Yanıt bozuksa ya da içinde ne sıcaklık ne gün varsa boş.
+std::optional<QJsonObject> forecastToJson(const QByteArray &json, const Options &options);
 
-enum class SearchStatus {
-    Valid,
-    // Yer bulunamadı: boş liste.
-    NotFound,
-    // Sağlayıcı yanıt vermedi ya da yanıt bozuk.
-    Error,
-};
-
-// "<ion>|valid|multiple|place|<ad>|extra|<kimlik>|place|..." yanıtının durumu.
-SearchStatus searchStatus(const QString &validate);
-
-// Yanıttaki yerler: [{"name", "source"}], source = "<ion>|weather|<ad>|<kimlik>" (ro-weather ile aynı biçim).
-QJsonArray parsePlaces(const QString &validate);
+// WMO hava kodu.
+QString iconFor(int code, bool isDay);
+QString conditionText(int code);
 
 } // namespace RoPulseWeather

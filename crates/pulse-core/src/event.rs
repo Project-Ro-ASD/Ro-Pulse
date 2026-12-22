@@ -156,5 +156,7 @@ pub enum Event {
 
     // Hava
     WeatherLoaded(Weather),
+    /// Konum ya da birim değişti: eldeki rapor artık geçersiz, yenisi alınıyor.
+    WeatherReset,
     WeatherFailed(String),
 }

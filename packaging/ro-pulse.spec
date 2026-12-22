@@ -6,7 +6,7 @@
 %global debug_package %{nil}
 
 Name:           ro-pulse
-Version:        %{?ro_version}%{!?ro_version:0.1.8}
+Version:        %{?ro_version}%{!?ro_version:0.1.9}
 Release:        1%{?dist}
 Summary:        Live island at the top of the screen for Ro-ASD
 # Pulse GPL-3.0-or-later; gömülü Rust kitaplıkları çoğunlukla MIT ya da Apache-2.0 (bkz. vendor/*/LICENSE*).
@@ -29,14 +29,13 @@ BuildRequires:  systemd-rpm-macros
 BuildRequires:  desktop-file-utils
 BuildRequires:  cmake(Qt6Core)
 BuildRequires:  cmake(Qt6DBus)
+BuildRequires:  cmake(Qt6Network)
 BuildRequires:  cmake(Qt6Qml)
 BuildRequires:  cmake(Qt6Quick)
 BuildRequires:  cmake(KF6Config)
 BuildRequires:  cmake(KF6CoreAddons)
 BuildRequires:  cmake(KF6I18n)
 BuildRequires:  cmake(KF6KCMUtils)
-BuildRequires:  cmake(KF6UnitConversion)
-BuildRequires:  cmake(Plasma5Support)
 
 # Rune bunları çalışma anında dlopen ile yükler; otomatik bağımlılık çıkmaz.
 Requires:       libxkbcommon
@@ -44,10 +43,8 @@ Requires:       libwayland-client
 Requires:       vulkan-loader
 # GPU'suz makinelerde (VM) yazılımsal Vulkan.
 Recommends:     mesa-vulkan-drivers
-# Göstergeler, bildirim sunucusu, Klipper ve hava motoru Plasma'dan gelir.
+# Göstergeler, bildirim sunucusu ve Klipper Plasma'dan gelir.
 Requires:       plasma-workspace
-Requires:       plasma5support
-Recommends:     kdeplasma-addons
 Recommends:     bluez
 Requires:       plasma-systemsettings
 
@@ -56,7 +53,7 @@ Ro Pulse shows the playing media, volume and brightness changes, notifications,
 clipboard history, weather, a timer and Bluetooth devices in one small island at
 the top centre of the screen. It grows when something happens and shrinks back
 when it is done. Includes the System Settings page (Appearance & Style > Ro Pulse)
-and the ro-pulse-weather helper that reads KDE's weather engine.
+and the ro-pulse-weather helper that reads the forecast from Open-Meteo.
 
 %prep
 %autosetup -n %{name}-%{version}
@@ -97,6 +94,7 @@ install -Dm0644 data/80-ro-pulse.preset %{buildroot}%{_userpresetdir}/80-ro-puls
 install -Dm0644 kwin/ro-pulse-covered/metadata.json %{buildroot}%{_datadir}/kwin/scripts/ro-pulse-covered/metadata.json
 install -Dm0644 kwin/ro-pulse-covered/contents/code/main.js %{buildroot}%{_datadir}/kwin/scripts/ro-pulse-covered/contents/code/main.js
 %find_lang kcm_ro_pulse
+%find_lang ro-pulse-weather
 
 %post
 %systemd_user_post ro-pulse.service
@@ -107,7 +105,7 @@ install -Dm0644 kwin/ro-pulse-covered/contents/code/main.js %{buildroot}%{_datad
 %postun
 %systemd_user_postun_with_restart ro-pulse.service
 
-%files -f kcm_ro_pulse.lang
+%files -f kcm_ro_pulse.lang -f ro-pulse-weather.lang
 %license LICENSES/GPL-3.0-or-later.txt
 %doc README.md docs/ARCHITECTURE.md docs/CONFIG.md docs/MEASUREMENTS.md
 %{_bindir}/ro-pulse
@@ -121,6 +119,11 @@ install -Dm0644 kwin/ro-pulse-covered/contents/code/main.js %{buildroot}%{_datad
 %{_datadir}/kwin/scripts/ro-pulse-covered/
 
 %changelog
+* Tue Dec 22 2026 minitheguitarist - 0.1.9-1
+- Hava raporu Open-Meteo'dan gelir; Sistem Ayarları'nda ve hava bileşeninde seçilen konum
+  artık tanınır. Eski kaynaktan kalan konum adıyla bulunur.
+- Konum ya da birim değişince eski rapor önbellekten gösterilmez.
+
 * Tue Dec 22 2026 Hasan Hüseyin Öksüz <94225245+Hynkzz@users.noreply.github.com> - 0.1.8-1
 - Art arda çok sayıda sinyal gelince ada artık kilitlenmez (pano, müzik, Bluetooth).
 - Çok büyük albüm kapağı ve çok uzun pano metni belleği şişirmez.

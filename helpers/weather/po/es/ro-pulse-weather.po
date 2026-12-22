@@ -1,0 +1,118 @@
+# SPDX-FileCopyrightText: 2026 Project Ro-ASD
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: ro-pulse-weather\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "weather condition"
+msgid "Clear sky"
+msgstr "Cielo despejado"
+
+msgctxt "weather condition"
+msgid "Mainly clear"
+msgstr "Mayormente despejado"
+
+msgctxt "weather condition"
+msgid "Partly cloudy"
+msgstr "Parcialmente nublado"
+
+msgctxt "weather condition"
+msgid "Overcast"
+msgstr "Cubierto"
+
+msgctxt "weather condition"
+msgid "Fog"
+msgstr "Niebla"
+
+msgctxt "weather condition"
+msgid "Depositing rime fog"
+msgstr "Niebla con escarcha"
+
+msgctxt "weather condition"
+msgid "Light drizzle"
+msgstr "Llovizna ligera"
+
+msgctxt "weather condition"
+msgid "Moderate drizzle"
+msgstr "Llovizna moderada"
+
+msgctxt "weather condition"
+msgid "Dense drizzle"
+msgstr "Llovizna intensa"
+
+msgctxt "weather condition"
+msgid "Freezing drizzle"
+msgstr "Llovizna helada"
+
+msgctxt "weather condition"
+msgid "Slight rain"
+msgstr "Lluvia ligera"
+
+msgctxt "weather condition"
+msgid "Moderate rain"
+msgstr "Lluvia moderada"
+
+msgctxt "weather condition"
+msgid "Heavy rain"
+msgstr "Lluvia fuerte"
+
+msgctxt "weather condition"
+msgid "Freezing rain"
+msgstr "Lluvia helada"
+
+msgctxt "weather condition"
+msgid "Slight snow"
+msgstr "Nevada ligera"
+
+msgctxt "weather condition"
+msgid "Moderate snow"
+msgstr "Nevada moderada"
+
+msgctxt "weather condition"
+msgid "Heavy snow"
+msgstr "Nevada fuerte"
+
+msgctxt "weather condition"
+msgid "Snow grains"
+msgstr "Cinarra"
+
+msgctxt "weather condition"
+msgid "Slight rain showers"
+msgstr "Chubascos ligeros"
+
+msgctxt "weather condition"
+msgid "Moderate rain showers"
+msgstr "Chubascos moderados"
+
+msgctxt "weather condition"
+msgid "Violent rain showers"
+msgstr "Chubascos violentos"
+
+msgctxt "weather condition"
+msgid "Slight snow showers"
+msgstr "Chubascos de nieve ligeros"
+
+msgctxt "weather condition"
+msgid "Heavy snow showers"
+msgstr "Chubascos de nieve fuertes"
+
+msgctxt "weather condition"
+msgid "Thunderstorm"
+msgstr "Tormenta"
+
+msgctxt "weather condition"
+msgid "Thunderstorm with slight hail"
+msgstr "Tormenta con granizo ligero"
+
+msgctxt "weather condition"
+msgid "Thunderstorm with heavy hail"
+msgstr "Tormenta con granizo fuerte"
+
+msgctxt "weather condition"
+msgid "Unknown"
+msgstr "Desconocido"

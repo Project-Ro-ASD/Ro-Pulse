@@ -101,8 +101,9 @@ dokunulmaz.
 | `Weather` | `source` | String | boş | ro-weather, Ro ayar sayfası, Ro Pulse ayar sayfası |
 | `Weather` | `temperatureUnit` | Int | `0` (0 Celsius, 1 Fahrenheit) | ro-weather, Ro ayar sayfası |
 
-`source`, KDE hava motorunun kaynak adıdır: `<sağlayıcı>|weather|<yer>|<kimlik>`, örnek
-`bbcukmet|weather|Ankara, Turkey, TR|323786`. Boşsa Pulse'un hava sayfası boş kalır. Ayar sayfasındaki
+`source`: `openmeteo|<enlem>|<boylam>|<görünen ad>`, örnek `openmeteo|41.0138|28.9497|İstanbul`. Koordinatlar en çok
+dört ondalık; adda `|` olmaz. KDE motorundan kalan `bbcukmet|weather|Ankara, Turkey, TR|323786` biçimi de okunur:
+yer, adıyla (ve ülke koduyla) aranır; `rorc`'a yazılmaz. Boşsa Pulse'un hava sayfası boş kalır. Ayar sayfasındaki
 **Varsayılanlar** düğmesi konumu silmez.
 
 Ro Pulse sayfasında konum değişince paneldeki ro-weather yeni konumu bir sonraki açılışında (`rorc`'u okuduğunda)
@@ -120,46 +121,46 @@ Pulse `Reload` gelince her iki dosyayı yeniden okur.
 
 ## Hava yardımcısı: `ro-pulse-weather`
 
-`helpers/weather/`, `/usr/bin/ro-pulse-weather` olarak kurulur. KDE'nin `weather` motorunu (plasma5support)
-pencere açmadan kullanır, stdout'a tek satır JSON yazıp kapanır. En geç 12 saniyede vazgeçer.
+`helpers/weather/`, `/usr/bin/ro-pulse-weather` olarak kurulur. Raporu Open-Meteo'dan tek
+istekle alır (eski biçimli konumda önce yer araması), stdout'a tek satır JSON yazıp kapanır. En geç 12 saniyede vazgeçer.
 
 ```
 ro-pulse-weather                 rapor
-ro-pulse-weather --search METİN  yer arama (bbcukmet)
+ro-pulse-weather --search METİN  yer arama (Open-Meteo)
 ```
 
 Rapor, `pulse-core`'daki `Weather` yapısıyla aynı alanlardadır:
 
 ```json
-{"place":"Ankara","icon":"weather-clear-night","condition":"Açık gökyüzü","temperature":2,"feels_like":2,
- "unit":"°C","days":[{"day":"Cum","icon":"weather-clear-night","high":null,"low":-2},
- {"day":"Cmt","icon":"weather-clear","high":5,"low":0}],"credit":"BBC Hava’dan Veriler","fetched":1797613982}
+{"place":"Ankara","icon":"weather-clear-night","condition":"Açık","temperature":2,"feels_like":-1.4,
+ "unit":"°C","days":[{"day":"Cum","icon":"weather-clear","high":6.1,"low":-2},
+ {"day":"Cmt","icon":"weather-overcast","high":5,"low":0}],"credit":"Open-Meteo.com (CC BY 4.0)","fetched":1797613982}
 ```
 
-- `place`: motorun verdiği yer adının ilk parçası (virgülden önce).
-- `icon`, `days[].icon`: freedesktop simge adı; gözlem simgesi yoksa bugünün tahmini.
-- `condition`: KDE'nin `plasma_engine_weather` kataloğuyla sistem diline çevrilir, ilk harfi büyük.
+- `place`: kaynaktaki yer adının ilk parçası (virgülden önce).
+- `icon`, `days[].icon`: WMO hava kodunun freedesktop simge adı (ro-weather ile aynı eşleme); anlık kod yoksa bugünün
+  tahmini. Gece simgesi yalnız `icon`'da.
+- `condition`: WMO kodunun metni, `helpers/weather/po` ile sistem diline çevrilir (tr, es; öteki dillerde İngilizce).
 - `temperature`, `feels_like`, `high`, `low`: sayı ya da `null`, `rorc` `temperatureUnit`'e göre °C ya da °F,
-  bir ondalık basamak. `feels_like` motor veriyorsa onunki (NOAA, Environment Canada), yoksa rüzgâr soğuğu
-  (≤ 10 °C, > 4,8 km/sa) ya da sıcaklık indeksi (≥ 27 °C, nem ≥ %40) formülü, ikisi de uymuyorsa sıcaklığın
-  kendisi.
-- `days`: bugünden başlayarak en çok 4 gün; `day` sistem dilinde kısa gün adı (Türkçe: Cum, Cmt, Paz…).
-  Akşam bugünün en yükseği gelmeyebilir (`null`).
-- `credit`: motorun kaynak gösterme metni. `fetched`: verinin alındığı an (UNIX saniye).
+  bir ondalık basamak. `feels_like` Open-Meteo'nun `apparent_temperature` değeridir.
+- `days`: yerin kendi saat diliminde bugünden başlayarak en çok 4 gün; `day` sistem dilinde kısa gün adı.
+- `credit`: kaynak gösterme metni. `fetched`: verinin alındığı an (UNIX saniye).
 
-Arama çıktısı: `[{"name":"Ankara, Turkey, TR","source":"bbcukmet|weather|Ankara, Turkey, TR|323786"}, …]`; yer
-bulunamazsa `[]`.
+Arama çıktısı: `[{"name":"Ankara, Ankara, Türkiye","source":"openmeteo|39.9199|32.8543|Ankara, Ankara, Türkiye"}, …]`;
+yer bulunamazsa `[]`.
+
+`RO_PULSE_WEATHER_API`: iki Open-Meteo adresinin yerine kullanılacak taban adres (testler için).
 
 | Çıkış kodu | Anlamı |
 |---|---|
 | `0` | Başarılı (rapor ya da arama sonucu yazıldı) |
-| `1` | Zaman aşımı, motor yok ya da sağlayıcı hatası (iletisi stderr'de) |
-| `2` | `rorc [Weather] source` boş ya da geçersiz (yalnız rapor kipinde) |
+| `1` | Zaman aşımı, ağ hatası ya da okunamayan yanıt (iletisi stderr'de) |
+| `2` | `rorc [Weather] source` boş ya da geçersiz, eski biçimli yer bulunamadı (yalnız rapor kipinde) |
 
 ## Derleme
 
 Fedora 44'te gerekenler: `extra-cmake-modules`, `qt6-qtbase-devel`, `qt6-qtdeclarative-devel`,
-`kf6-kconfig-devel`, `kf6-ki18n-devel`, `kf6-kcoreaddons-devel`, `kf6-kcmutils-devel`, `plasma5support-devel`,
+`kf6-kconfig-devel`, `kf6-ki18n-devel`, `kf6-kcoreaddons-devel`, `kf6-kcmutils-devel`,
 `gettext`.
 
 ```sh

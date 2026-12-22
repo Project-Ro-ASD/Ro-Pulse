@@ -234,8 +234,8 @@ void RoPulse::setWeatherSource(const QString &source)
 
 QString RoPulse::weatherPlace() const
 {
-    // "bbcukmet|weather|Ankara, Turkey, TR|323786"
-    return m_weatherSource.section(u'|', 2, 2);
+    // "openmeteo|41.0138|28.9497|İstanbul", or "bbcukmet|weather|Ankara, Turkey, TR|323786" from older versions.
+    return m_weatherSource.startsWith(u"openmeteo|"_s) ? m_weatherSource.section(u'|', 3) : m_weatherSource.section(u'|', 2, 2);
 }
 
 QVariantList RoPulse::places() const
@@ -274,7 +274,7 @@ void RoPulse::searchPlaces(const QString &text)
         return;
     }
 
-    // The helper owns the weather engine and the parsing of its answers; the page only shows the list.
+    // The helper owns the requests to Open-Meteo and the parsing of its answers; the page only shows the list.
     const QString helper = QStandardPaths::findExecutable(u"ro-pulse-weather"_s);
     if (helper.isEmpty()) {
         setSearchResult(HelperMissing);
