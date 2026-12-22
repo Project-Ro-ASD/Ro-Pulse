@@ -137,6 +137,14 @@ pub struct Ui {
     pub pressed: bool,
     /// Sürüklenen adanın yerine oturduğu an.
     pub landed_at: Option<Instant>,
+    /// Müzik çubuğu sürükleniyor: bırakılınca gidilecek yer (0..1).
+    pub scrub: Option<f32>,
+}
+
+/// Bildirimi gönderen program simge adına her şeyi yazabilir. Tema simgelerinin adı ASCII'dir; rune adın
+/// uzantısını bayt sayarak kestiği için "ğabc" gibi bir ad bütün adayı çökertiyordu.
+fn usable_icon_name(name: &str) -> bool {
+    !name.is_empty() && name.len() <= 4096 && (name.starts_with('/') || name.is_ascii())
 }
 
 impl Ui {
@@ -177,6 +185,7 @@ impl Ui {
             hidden: false,
             pressed: false,
             landed_at: None,
+            scrub: None,
         }
     }
 
@@ -205,7 +214,7 @@ impl Ui {
     }
 
     fn named_icon(&mut self, name: &str, size: f32) {
-        if name.is_empty() || self.named.contains_key(name) {
+        if !usable_icon_name(name) || self.named.contains_key(name) {
             return;
         }
         if let Some(cache) = &self.cache {
@@ -230,7 +239,13 @@ impl Ui {
                         self.named_icon(&i, 32.0);
                     }
                 }
+                // Sürüklerken parça değişirse sarma düşer: konum eski parçaya göre seçilmişti.
+                let track = |m: &Option<pulse_core::event::Music>| m.as_ref().map(|m| (m.player.clone(), m.title.clone(), m.length_us));
+                let before = track(&self.pulse.music);
                 self.pulse.apply(e, now);
+                if track(&self.pulse.music) != before {
+                    self.scrub = None;
+                }
                 self.sync_art();
             }
             Msg::Control(c) => match c {
@@ -401,6 +416,29 @@ impl Ui {
         self.after();
     }
 
+    /// Müzik çubuğu sürükleniyor ya da tıklandı (`frac`: çubuktaki yer, 0..1).
+    pub fn scrub_to(&mut self, frac: f32) {
+        self.scrub = Some(frac.clamp(0.0, 1.0));
+        self.after();
+    }
+
+    /// Çubuk bırakıldı: konuma git. `cancelled` ise eski yerine döner.
+    pub fn scrub_end(&mut self, cancelled: bool) {
+        let Some(frac) = self.scrub.take() else { return };
+        // İmleç sürüklerken adadan çıktıysa küçülme bekleyişi bırakınca baştan başlar.
+        if self.hover_close_at.is_some() {
+            self.hover_close_at = Some(Instant::now() + CLOSE_DELAY);
+        }
+        let len = self.pulse.music.as_ref().filter(|m| m.seekable()).map(|m| m.length_us);
+        if let (false, Some(len)) = (cancelled, len) {
+            let us = (f64::from(frac) * len as f64) as i64;
+            self.send(Command::SetPosition(us));
+            // Oynatıcının `Seeked` yanıtını beklemeden göster; yanıt gelince düzelir.
+            self.pulse.apply(pulse_core::Event::MusicSeeked(us), Instant::now());
+        }
+        self.after();
+    }
+
     pub fn press_island(&mut self) {
         if self.pulse.view() == View::Notification {
             self.pulse.dismiss_popup();
@@ -512,7 +550,7 @@ impl Ui {
             self.open(None);
             return;
         }
-        if self.hover_close_at.is_some_and(|t| t <= now) {
+        if self.scrub.is_none() && self.hover_close_at.is_some_and(|t| t <= now) {
             self.hover_close_at = None;
             self.close();
             return;
@@ -625,7 +663,7 @@ impl Ui {
             }
         };
         add(self.hover_open_at);
-        add(self.hover_close_at);
+        add(self.hover_close_at.filter(|_| self.scrub.is_none()));
         add(self.hot_open_at);
         add(self.hot_until);
         add(self.emerge_until);
@@ -643,5 +681,19 @@ impl Ui {
         self.sync_outside();
         // Kilit ekranı ve diğer dinleyiciler için (docs/STATE.md); yalnız gerçek değişiklik yayımlanır.
         pulse_sources::state::publish(self.pulse.snapshot(now));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::usable_icon_name;
+
+    #[test]
+    fn icon_names_that_crash_rune_are_dropped() {
+        assert!(!usable_icon_name("ğabc"));
+        assert!(!usable_icon_name(""));
+        assert!(!usable_icon_name(&"a".repeat(5000)));
+        assert!(usable_icon_name("org.kde.dolphin"));
+        assert!(usable_icon_name("/usr/share/icons/Çizim.png"));
     }
 }

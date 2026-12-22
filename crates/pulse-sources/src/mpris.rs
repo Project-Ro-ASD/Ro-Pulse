@@ -3,13 +3,14 @@
 //!
 //! Tüm oynatıcıların `PropertiesChanged` ve `Seeked` sinyalleri tek bir eşleşme kuralıyla dinlenir. Etkin
 //! oynatıcı: en son "Playing" olan; çalan yoksa en son duraklatılan. Konum yoklanmaz: bir kez okunur, çekirdek
-//! geçen süre ve `Rate` ile hesaplar, `Seeked` gelince düzeltir.
+//! geçen süre ve `Rate` ile hesaplar, `Seeked` gelince düzeltir. Uzunluk parça başlarken bilinmiyorsa birkaç kez
+//! yeniden okunur (bkz. `RECHECK`).
 //!
 //! Kapak (`mpris:artUrl`): `file://` doğrudan; `http(s)://` bir kez indirilip `~/.cache/ro-pulse/art/`'a konur.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use futures_lite::StreamExt;
 use pulse_core::event::{Music, Playback};
@@ -17,7 +18,7 @@ use pulse_core::Event;
 use zbus::fdo::{DBusProxy, PropertiesProxy};
 use zbus::message::Type;
 use zbus::names::InterfaceName;
-use zbus::zvariant::OwnedValue;
+use zbus::zvariant::{ObjectPath, OwnedValue};
 use zbus::{MatchRule, MessageStream, Proxy};
 
 use crate::{Command, Msg, Sink, log};
@@ -25,6 +26,11 @@ use crate::{Command, Msg, Sink, log};
 const PREFIX: &str = "org.mpris.MediaPlayer2.";
 const PATH: &str = "/org/mpris/MediaPlayer2";
 const PLAYER: &str = "org.mpris.MediaPlayer2.Player";
+
+/// Uzunluğu verilmeyen parçada özelliklerin yeniden okunma aralıkları. Bazı oynatıcılar süreyi parça başladıktan
+/// sonra öğrenir ama `Metadata` değişti diye bildirmez (Ro-Music 0.1.2). Hepsi boşa çıkarsa parça değişene kadar
+/// bir daha okunmaz.
+const RECHECK: [Duration; 3] = [Duration::from_secs(1), Duration::from_secs(3), Duration::from_secs(10)];
 
 struct Player {
     name: String,
@@ -48,10 +54,7 @@ impl Player {
     }
 
     fn meta(&self) -> HashMap<String, OwnedValue> {
-        self.props
-            .get("Metadata")
-            .and_then(|v| HashMap::<String, OwnedValue>::try_from(v.try_clone().ok()?).ok())
-            .unwrap_or_default()
+        metadata(&self.props)
     }
 
     fn music(&self) -> Music {
@@ -62,10 +65,6 @@ impl Player {
             .and_then(|v| Vec::<String>::try_from(v.try_clone().ok()?).ok())
             .map(|a| a.join(", "))
             .unwrap_or_default();
-        let length = meta
-            .get("mpris:length")
-            .and_then(|v| i64::try_from(v).ok().or_else(|| u64::try_from(v).ok().map(|u| u as i64)))
-            .unwrap_or(0);
         let b = |k: &str| self.props.get(k).and_then(|v| bool::try_from(v).ok()).unwrap_or(false);
         let mut title = s("xesam:title");
         if title.is_empty() {
@@ -79,11 +78,12 @@ impl Player {
             title,
             artist,
             art: self.art.clone(),
-            length_us: length,
+            length_us: length(&meta).unwrap_or(0),
             position_us: self.position_us,
             rate: self.props.get("Rate").and_then(|v| f64::try_from(v).ok()).unwrap_or(1.0),
             can_next: b("CanGoNext"),
             can_previous: b("CanGoPrevious"),
+            can_seek: b("CanSeek") && track_id(&meta).is_some(),
         }
     }
 
@@ -97,6 +97,27 @@ struct State {
     sink: Sink,
     players: Vec<Player>,
     last_sent: Option<Music>,
+}
+
+fn metadata(props: &HashMap<String, OwnedValue>) -> HashMap<String, OwnedValue> {
+    props
+        .get("Metadata")
+        .and_then(|v| HashMap::<String, OwnedValue>::try_from(v.try_clone().ok()?).ok())
+        .unwrap_or_default()
+}
+
+/// Parçanın uzunluğu (mikrosaniye); oynatıcı vermiyorsa ya da 0 veriyorsa `None`.
+fn length(meta: &HashMap<String, OwnedValue>) -> Option<i64> {
+    meta.get("mpris:length")
+        .and_then(|v| i64::try_from(v).ok().or_else(|| u64::try_from(v).ok().and_then(|u| i64::try_from(u).ok())))
+        .filter(|l| *l > 0)
+}
+
+/// `SetPosition`'ın istediği parça kimliği. `NoTrack` "çalan parça yok" demektir.
+fn track_id(meta: &HashMap<String, OwnedValue>) -> Option<ObjectPath<'static>> {
+    meta.get("mpris:trackid")
+        .and_then(|v| ObjectPath::try_from(v.try_clone().ok()?).ok())
+        .filter(|p| p.as_str() != "/org/mpris/MediaPlayer2/TrackList/NoTrack")
 }
 
 impl State {
@@ -147,6 +168,21 @@ impl State {
                 self.players[idx].position_us = i64::try_from(v).unwrap_or(0);
             }
         }
+    }
+
+    /// Çalan parçanın uzunluğu bilinmiyorsa hangi parça olduğu (oynatıcı, başlık).
+    fn unknown_length(&self) -> Option<(String, String)> {
+        let m = self.active().filter(|p| p.playback() == Playback::Playing)?.music();
+        (m.length_us == 0).then_some((m.player, m.title))
+    }
+
+    /// Oynatıcının tüm özelliklerini yeniden okur.
+    async fn reread(&mut self, name: &str) {
+        let Ok(props) = self.props(name).await else { return };
+        let Ok(all) = props.get_all(iface(PLAYER)).await else { return };
+        let Some(p) = self.players.iter_mut().find(|p| p.name == name) else { return };
+        p.position_us = all.get("Position").and_then(|v| i64::try_from(v).ok()).unwrap_or(p.position_us);
+        p.props = all;
     }
 
     async fn resolve_art(&mut self, idx: usize) {
@@ -222,10 +258,22 @@ async fn run_inner(conn: zbus::Connection, sink: Sink, commands: async_channel::
         Changed(zbus::Message),
         Seeked(zbus::Message),
         Cmd(Command),
+        Recheck,
         End,
     }
 
+    // Uzunluğu bilinmeyen parça ve sıradaki yeniden okuma (bkz. RECHECK).
+    let mut unknown: Option<(String, String)> = None;
+    let mut tries = 0;
+    let mut recheck_at: Option<Instant> = None;
+
     loop {
+        let now_unknown = st.unknown_length();
+        if now_unknown != unknown {
+            unknown = now_unknown;
+            tries = 0;
+            recheck_at = unknown.as_ref().map(|_| Instant::now() + RECHECK[0]);
+        }
         let ev = futures_lite::future::or(
             futures_lite::future::or(
                 async { owners.next().await.map_or(Ev::End, Ev::Owner) },
@@ -233,13 +281,30 @@ async fn run_inner(conn: zbus::Connection, sink: Sink, commands: async_channel::
             ),
             futures_lite::future::or(
                 async { seeked.next().await.and_then(Result::ok).map_or(Ev::End, Ev::Seeked) },
-                async { commands.recv().await.map_or(Ev::End, Ev::Cmd) },
+                futures_lite::future::or(
+                    async { commands.recv().await.map_or(Ev::End, Ev::Cmd) },
+                    async {
+                        match recheck_at {
+                            Some(t) => async_io::Timer::at(t).await,
+                            None => std::future::pending().await,
+                        };
+                        Ev::Recheck
+                    },
+                ),
             ),
         )
         .await;
 
         match ev {
             Ev::End => break,
+            Ev::Recheck => {
+                tries += 1;
+                recheck_at = RECHECK.get(tries).map(|d| Instant::now() + *d);
+                if let Some((name, _)) = &unknown {
+                    st.reread(name).await;
+                    st.publish();
+                }
+            }
             Ev::Owner(sig) => {
                 let Ok(args) = sig.args() else { continue };
                 let name = args.name().as_str();
@@ -303,6 +368,7 @@ async fn run_inner(conn: zbus::Connection, sink: Sink, commands: async_channel::
                     Command::PlayPause => call(&conn, &name, "PlayPause", &()).await,
                     Command::Next => skip(&st, &name, true).await,
                     Command::Previous => skip(&st, &name, false).await,
+                    Command::SetPosition(us) => set_position(&st, &name, us).await,
                     _ => continue,
                 };
                 if let Err(e) = r {
@@ -333,22 +399,19 @@ async fn skip(st: &State, name: &str, next: bool) -> zbus::Result<()> {
     let props = st.props(name).await?.get_all(iface(PLAYER)).await?;
     let b = |k: &str| props.get(k).and_then(|v| bool::try_from(v).ok()).unwrap_or(false);
     let (can, method) = if next { (b("CanGoNext"), "Next") } else { (b("CanGoPrevious"), "Previous") };
-    let meta = props
-        .get("Metadata")
-        .and_then(|v| HashMap::<String, OwnedValue>::try_from(v.try_clone().ok()?).ok())
-        .unwrap_or_default();
-    let track = meta.get("mpris:trackid").and_then(|v| zbus::zvariant::ObjectPath::try_from(v.try_clone().ok()?).ok());
-    let (true, false, Some(track)) = (b("CanSeek"), can, track) else {
+    let meta = metadata(&props);
+    let (true, false, Some(track)) = (b("CanSeek"), can, track_id(&meta)) else {
         return call(&st.conn, name, method, &()).await;
     };
-    let target = if next {
-        meta.get("mpris:length")
-            .and_then(|v| i64::try_from(v).ok().or_else(|| u64::try_from(v).ok().map(|u| u as i64)))
-            .filter(|l| *l > 0)
-            .unwrap_or(FAR_END_US)
-    } else {
-        0
-    };
+    let target = if next { length(&meta).unwrap_or(FAR_END_US) } else { 0 };
+    call(&st.conn, name, "SetPosition", &(track, target)).await
+}
+
+/// İlerleme çubuğundan sarma. Parça kimliği o an okunur: arada parça değiştiyse oynatıcı eski kimliği yok sayardı.
+async fn set_position(st: &State, name: &str, us: i64) -> zbus::Result<()> {
+    let meta = metadata(&st.props(name).await?.get_all(iface(PLAYER)).await?);
+    let Some(track) = track_id(&meta) else { return Ok(()) };
+    let target = us.clamp(0, length(&meta).unwrap_or(i64::MAX));
     call(&st.conn, name, "SetPosition", &(track, target)).await
 }
 
@@ -417,6 +480,24 @@ fn prune(dir: &std::path::Path) {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use zbus::zvariant::Value;
+
+    fn meta(pairs: Vec<(&str, Value<'_>)>) -> HashMap<String, OwnedValue> {
+        pairs.into_iter().map(|(k, v)| (k.to_owned(), v.try_to_owned().unwrap())).collect()
+    }
+
+    #[test]
+    fn uzunluk_ve_parca_kimligi() {
+        assert_eq!(length(&meta(vec![("mpris:length", Value::from(214_000_000_i64))])), Some(214_000_000));
+        assert_eq!(length(&meta(vec![("mpris:length", Value::from(5_u64))])), Some(5), "işaretsiz de olur");
+        assert_eq!(length(&meta(vec![("mpris:length", Value::from(0_i64))])), None, "0: bilinmiyor");
+        assert_eq!(length(&meta(vec![])), None);
+        let id = |p: &'static str| track_id(&meta(vec![("mpris:trackid", Value::from(ObjectPath::try_from(p).unwrap()))]));
+        assert!(id("/org/roasd/RoMusic/track/1").is_some());
+        assert!(id("/org/mpris/MediaPlayer2/TrackList/NoTrack").is_none());
+    }
+
     #[test]
     fn yuzde_kodlamasi_cozulur() {
         assert_eq!(super::percent_decode("/home/a/M%C3%BCzik/kapak%20(1).jpg"), "/home/a/Müzik/kapak (1).jpg");

@@ -753,6 +753,7 @@ mod tests {
             rate: 1.0,
             can_next: true,
             can_previous: true,
+            can_seek: true,
         }
     }
 
@@ -1032,5 +1033,16 @@ mod tests {
         assert_eq!(p.music_position(ms(t, 2000)), 12_000_000);
         p.apply(Event::MusicSeeked(1_000_000), ms(t, 2000));
         assert_eq!(p.music_position(ms(t, 3000)), 2_000_000);
+    }
+
+    #[test]
+    fn uzunluk_bilinmiyorsa_sarilamaz() {
+        let mut m = music(Playback::Playing);
+        assert!(m.seekable());
+        m.length_us = 0;
+        assert!(!m.seekable(), "uzunluk yok");
+        m.length_us = 1;
+        m.can_seek = false;
+        assert!(!m.seekable(), "oynatıcı izin vermiyor");
     }
 }

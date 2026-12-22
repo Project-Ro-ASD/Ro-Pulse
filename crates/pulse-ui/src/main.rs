@@ -3,10 +3,13 @@
 //!
 //!   ro-pulse            normal çalışma
 //!   ro-pulse --demo     KDE olmadan örnek olaylarla (müzik, ses, bildirim, pano…) dener
-//!   ro-pulse --cpu      GPU yerine Rune'un CPU çizicisi
+//!   ro-pulse --cpu      GPU yerine Rune'un CPU çizicisi (Rune bunu Linux'ta henüz yok sayar)
+//!
+//! `RO_PULSE_TEXT=cpu|gpu`: harflerin nerede çizileceğini elle seçer (bkz. `glyph`).
 
 mod demo;
 mod drag;
+mod glyph;
 mod sched;
 mod style;
 mod ui;
@@ -104,6 +107,9 @@ fn main() {
     if cpu {
         spec = spec.renderer(rune::RendererKind::Cpu);
     }
+    if let Some(mode) = glyph::smoothing() {
+        spec = spec.font_smoothing(mode);
+    }
     let source_config = config.clone();
     let hot_state = ui::HotPlace::new(&config, None);
     let mut ui = Ui::new(config);
@@ -128,6 +134,9 @@ fn main() {
         .options(OverlayOptions { input: OverlayInput::None, ..OverlayOptions::default() });
     if cpu {
         ghost = ghost.renderer(rune::RendererKind::Cpu);
+    }
+    if let Some(mode) = glyph::smoothing() {
+        ghost = ghost.font_smoothing(mode);
     }
     let ghost = app.overlay(ghost, drag::Ghost::default());
 

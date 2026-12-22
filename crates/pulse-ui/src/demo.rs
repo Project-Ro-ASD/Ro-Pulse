@@ -24,6 +24,7 @@ fn music(playback: Playback, track: usize) -> Music {
         rate: 1.0,
         can_next: true,
         can_previous: true,
+        can_seek: true,
     }
 }
 

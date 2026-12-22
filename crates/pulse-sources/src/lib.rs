@@ -62,6 +62,8 @@ pub enum Command {
     PlayPause,
     Next,
     Previous,
+    /// Çalan parçada mutlak konuma git (mikrosaniye).
+    SetPosition(i64),
     /// Bildirim eylemi (id, anahtar).
     InvokeAction(u32, String),
     /// Bildirimi Plasma'da da kapat.
@@ -206,7 +208,7 @@ async fn run_dbus(ex: Arc<async_executor::Executor<'static>>, modules: pulse_cor
 
     while let Ok(cmd) = rx.recv().await {
         let _ = match cmd {
-            Command::PlayPause | Command::Next | Command::Previous => music_tx.try_send(cmd),
+            Command::PlayPause | Command::Next | Command::Previous | Command::SetPosition(_) => music_tx.try_send(cmd),
             Command::InvokeAction(..) | Command::CloseNotification(_) | Command::SetDoNotDisturb(_) => notif_tx.try_send(cmd),
             Command::SetClipboard(_) | Command::ClearClipboard => clip_tx.try_send(cmd),
             Command::FetchWeather => weather_tx.try_send(cmd),

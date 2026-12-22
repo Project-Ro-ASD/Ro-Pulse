@@ -29,13 +29,13 @@ gömülmez.
 ```sh
 cargo build --release                      # yalnız ada
 cargo run -p pulse-ui --release -- --demo  # KDE olmadan örnek olaylarla
-tools/build-rpm 0.1.5 x86_64 out/          # Fedora 44 RPM (gerekirse podman konteynerinde)
+tools/build-rpm 0.1.6 x86_64 out/          # Fedora 44 RPM (gerekirse podman konteynerinde)
 ```
 
 ## Deneme (VM)
 
 ```sh
-sudo dnf install ./ro-pulse-0.1.5-1.fc44.x86_64.rpm
+sudo dnf install ./ro-pulse-0.1.6-1.fc44.x86_64.rpm
 systemctl --user start ro-pulse            # sonraki oturumlarda kendiliğinden başlar
 busctl --user call org.ro.Pulse /org/ro/Pulse org.ro.Pulse OpenPage s music
 tools/measure.sh $(pgrep -x ro-pulse) 10   # bellek ve CPU
@@ -43,6 +43,9 @@ tools/measure.sh $(pgrep -x ro-pulse) 10   # bellek ve CPU
 
 Gerekenler: Rust 1.99 ya da üstü (Fedora 44'te `rust`, `cargo`), çalışma anında `libxkbcommon` ve
 `wayland-client`, GPU çizimi için Vulkan sürücüsü (yoksa CPU çizimine düşer).
+
+nouveau (NVK) sürücüsünde harfler GPU yerine CPU'da çizilir, çünkü bu sürücüde parçalı çıktıkları görüldü.
+`RO_PULSE_TEXT=cpu` ya da `RO_PULSE_TEXT=gpu` bunu elle seçer.
 
 ## Lisans
 

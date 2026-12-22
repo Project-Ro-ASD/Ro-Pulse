@@ -265,6 +265,7 @@ mod tests {
             rate: 1.0,
             can_next: true,
             can_previous: false,
+            can_seek: true,
         }
     }
 

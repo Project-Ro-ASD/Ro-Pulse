@@ -601,11 +601,11 @@ dependencies = [
 
 [[package]]
 name = "pulse-core"
-version = "0.1.5"
+version = "0.1.6"
 
 [[package]]
 name = "pulse-sources"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "async-channel",
  "async-executor",
@@ -625,7 +625,7 @@ dependencies = [
 
 [[package]]
 name = "pulse-ui"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "pulse-core",
  "pulse-sources",
