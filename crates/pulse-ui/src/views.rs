@@ -77,15 +77,16 @@ pub fn face(s: &Ui) -> El {
     island(s, &Palette::new(&s.pulse.config), s.pulse.view(), false)
 }
 
-pub fn view(s: &Ui, _cx: &mut Cx<Ui>) -> El {
+pub fn view(s: &Ui, cx: &mut Cx<Ui>) -> El {
     let c = &s.pulse.config;
+    cx.zoom(c.size.scale());
     let p = Palette::new(c);
     let v = s.pulse.view();
     let handle = s.handle_shape();
     let (w, _) = if handle { style::HANDLE } else { style::compact_size(v).unwrap_or((XW, 0.0)) };
     // Ada yüzeyde ekrandaki yerine göre durur: uçlarda yüzeyin ucuna yaslanır, ekrandan taşmaz.
     let pad = s.pad(w);
-    let sw = crate::surface_size(c).0;
+    let sw = crate::SURFACE.0;
 
     // Üstüne gelince açılan adada imleç çoğu zaman bir düğmenin üstüne düşer: düğmeden başlayan çekme de adayı
     // taşır. Bir öğe tek ekseni üstlenebildiği için yatayı ada, dikeyi sarmalayıcısı alır.
