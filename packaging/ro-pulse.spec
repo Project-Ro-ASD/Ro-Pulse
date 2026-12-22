@@ -125,6 +125,7 @@ install -Dm0644 kwin/ro-pulse-covered/contents/code/main.js %{buildroot}%{_datad
 - Ada basılı tutulup üst ya da alt kenara ve başka ekrana taşınabilir; yeri hatırlanır.
 - Ayarlara alt kenar konumları ve "Yeri sıfırla" eklendi.
 - Sol ve sağ konum artık gerçekten köşede durur.
+- Boyut ayarı adanın kendisini de büyütür ve küçültür.
 
 * Tue Dec 22 2026 minitheguitarist - 0.1.6-1
 - Müzik çubuğu tıklanıp sürüklenerek sarılır; süre bilinmiyorsa bunu yazar.
