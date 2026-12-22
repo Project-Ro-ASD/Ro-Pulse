@@ -74,8 +74,8 @@ pub enum Command {
     ClearClipboard,
     /// Hava verisi iste (önbellek tazeyse önbellekten).
     FetchWeather,
-    /// Adları verilen ekranların kullanılabilir alanını iste.
-    QueryAreas(Vec<String>),
+    /// Verilen ekranların kullanılabilir alanını iste.
+    QueryAreas(Vec<Output>),
 }
 
 pub type Sink = Arc<dyn Fn(Msg) + Send + Sync>;
@@ -212,8 +212,8 @@ async fn run_dbus(ex: Arc<async_executor::Executor<'static>>, modules: pulse_cor
             Command::InvokeAction(..) | Command::CloseNotification(_) | Command::SetDoNotDisturb(_) => notif_tx.try_send(cmd),
             Command::SetClipboard(_) | Command::ClearClipboard => clip_tx.try_send(cmd),
             Command::FetchWeather => weather_tx.try_send(cmd),
-            Command::QueryAreas(names) => {
-                ex.spawn(areas::query(session.clone(), sink.clone(), names)).detach();
+            Command::QueryAreas(outputs) => {
+                ex.spawn(areas::query(session.clone(), sink.clone(), outputs)).detach();
                 Ok(())
             }
         };

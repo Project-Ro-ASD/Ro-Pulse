@@ -216,6 +216,6 @@ impl Ui {
     }
 
     pub fn query_areas(&self) {
-        self.send(Command::QueryAreas(self.outputs.iter().map(|o| o.name.clone()).collect()));
+        self.send(Command::QueryAreas(self.outputs.clone()));
     }
 }
