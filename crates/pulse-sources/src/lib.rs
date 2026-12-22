@@ -102,6 +102,29 @@ pub(crate) fn log(source: &str, msg: impl std::fmt::Display) {
     eprintln!("ro-pulse [{source}]: {msg}");
 }
 
+/// Akışı, `work` başka bir yanıt beklerken de okur ve öğeleri kanala aktarır; biri bitince biter.
+///
+/// zbus bir sinyal kuyruğu dolunca bütün bağlantıyı okumayı durdurur. Sinyali işlerken aynı bağlantıdan yanıt
+/// bekleyen bir döngü bu yüzden kalıcı olarak kilitlenir: yanıt, dolu kuyruğun arkasında kalır.
+pub(crate) async fn pump<S, W>(mut stream: S, tx: async_channel::Sender<S::Item>, work: W) -> W::Output
+where
+    S: futures_lite::Stream + Unpin,
+    W: std::future::Future,
+{
+    use futures_lite::StreamExt;
+    let drain = async {
+        while let Some(item) = stream.next().await {
+            if tx.try_send(item).is_err() {
+                break;
+            }
+        }
+        // Akış bitti: kalan öğeler işlenince `work` da kanalın kapandığını görür.
+        tx.close();
+        std::future::pending().await
+    };
+    futures_lite::future::or(work, drain).await
+}
+
 /// Bir D-Bus adının sahibi olana kadar bekler. Pulse oturumda Plasma'dan önce başlayabildiği için Klipper ve
 /// bildirim sunucusu gibi servisler gelene kadar beklenir (yoklama yok: NameOwnerChanged).
 pub(crate) async fn wait_for_name(conn: &zbus::Connection, name: &'static str) -> zbus::Result<()> {
@@ -217,5 +240,43 @@ async fn run_dbus(ex: Arc<async_executor::Executor<'static>>, modules: pulse_cor
                 Ok(())
             }
         };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Yanıtı ancak akış boşalınca gelen iş: `pump` olmadan (kuyruk 1 öğelik) hiç bitmez.
+    #[test]
+    fn pump_drains_the_stream_while_work_waits() {
+        async_io::block_on(async {
+            let (signal_tx, signal_rx) = async_channel::bounded::<u32>(1);
+            let (reply_tx, reply_rx) = async_channel::bounded::<()>(1);
+            // Veri yolu okuyucusu: önce 200 sinyal, yanıt en arkada.
+            let bus = async {
+                for i in 0..200 {
+                    signal_tx.send(i).await.unwrap();
+                }
+                reply_tx.send(()).await.unwrap();
+                std::future::pending::<Vec<u32>>().await
+            };
+            let (tx, rx) = async_channel::unbounded();
+            let work = async {
+                let first = rx.recv().await.unwrap();
+                reply_rx.recv().await.unwrap();
+                let mut all = vec![first];
+                while all.len() < 200 {
+                    all.push(rx.recv().await.unwrap());
+                }
+                all
+            };
+            let timeout = async {
+                async_io::Timer::after(std::time::Duration::from_secs(5)).await;
+                panic!("kilitlendi");
+            };
+            let done = futures_lite::future::or(pump(Box::pin(signal_rx), tx, work), futures_lite::future::or(bus, timeout)).await;
+            assert_eq!(done, (0..200).collect::<Vec<_>>());
+        });
     }
 }

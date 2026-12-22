@@ -57,13 +57,13 @@ fn island(s: &Ui, p: &Palette, v: View, handle: bool) -> El {
         island = island.motion(spring);
     }
 
-    // Albüm kapağı arka planı: çok küçük yüklenmiş kapak büyütülünce yumuşak bir zemin olur (GPU bulanıklığı yok).
+    // Albüm kapağı arka planı.
     let music_view = matches!(v, View::Intro | View::Music | View::VolumeMusic | View::Open(Page::Music));
     if c.art != Art::Off && music_view && s.pulse.music_active() && !handle {
-        if let Some((_, tiny)) = s.art.as_ref().filter(|(_, t)| t.size().is_some()) {
+        if let Some((_, back)) = s.art.as_ref().filter(|(_, t)| t.size().is_some()) {
             let dark = if c.art == Art::Vivid { 0.26 } else { 0.46 };
             island = island.child(
-                el().key("art-bg").absolute(0.0, 0.0).w_full().h_full().pixels_fit(tiny.pixels(), SurfaceFit::Fill).child(
+                el().key("art-bg").absolute(0.0, 0.0).w_full().h_full().pixels_fit(back.pixels(), SurfaceFit::Fill).child(
                     el().w_full().h_full().fill(Color::BLACK.alpha(dark)),
                 ),
             );
@@ -311,8 +311,13 @@ fn volume_music(s: &Ui, p: &Palette) -> El {
         )
 }
 
+/// Pano metninin gösterilen başı: tek satır, sınırlı uzunluk (satır sonu olmayan MB'larca metin çizime gitmesin).
+fn preview(text: &str) -> String {
+    text.lines().next().unwrap_or("").chars().take(200).collect()
+}
+
 fn clipboard_flash(s: &Ui, p: &Palette) -> El {
-    let first = s.pulse.clipboard.iter().find(|c| !c.pinned).map(|c| c.text.lines().next().unwrap_or("").to_owned()).unwrap_or_default();
+    let first = s.pulse.clipboard.iter().find(|c| !c.pinned).map(|c| preview(&c.text)).unwrap_or_default();
     compact_row().child(icon(s, "clip", 16.0, p.fg)).child(label("Kopyalandı", p.dim)).child(label(first, p.fg).truncate().shrink().grow(1.0))
 }
 
@@ -687,7 +692,7 @@ fn clipboard_page(s: &Ui, p: &Palette) -> El {
     }
     for (i, item) in items.into_iter().enumerate() {
         let taken = s.taken.as_ref().is_some_and(|(t, _)| *t == item.text);
-        let first_line = item.text.lines().next().unwrap_or("").to_owned();
+        let first_line = preview(&item.text);
         let text_take = item.text.clone();
         let text_pin = item.text.clone();
         list = list.child(

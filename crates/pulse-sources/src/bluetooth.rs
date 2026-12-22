@@ -6,7 +6,6 @@
 
 use std::collections::HashMap;
 
-use futures_lite::StreamExt;
 use pulse_core::event::{Device, DeviceKind};
 use pulse_core::Event;
 use zbus::fdo::PropertiesProxy;
@@ -40,9 +39,13 @@ async fn run_inner(sink: Sink) -> zbus::Result<()> {
         .member("PropertiesChanged")?
         .path_namespace("/org/bluez")?
         .build();
-    let mut stream = MessageStream::for_match_rule(rule, &conn, Some(32)).await?;
+    let stream = MessageStream::for_match_rule(rule, &conn, Some(32)).await?;
+    let (tx, rx) = async_channel::unbounded();
+    crate::pump(stream, tx, follow(conn, sink, rx)).await
+}
 
-    while let Some(msg) = stream.next().await {
+async fn follow(conn: zbus::Connection, sink: Sink, signals: async_channel::Receiver<zbus::Result<zbus::Message>>) -> zbus::Result<()> {
+    while let Ok(msg) = signals.recv().await {
         let Ok(msg) = msg else { continue };
         let Some(path) = msg.header().path().map(|p| OwnedObjectPath::from(p.to_owned())) else { continue };
         let Ok((iface, changed, _)) = msg.body().deserialize::<(String, HashMap<String, OwnedValue>, Vec<String>)>() else {

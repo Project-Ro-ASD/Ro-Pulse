@@ -34,12 +34,21 @@ pub async fn run(conn: zbus::Connection, sink: Sink, commands: async_channel::Re
     };
     read(&klipper).await;
 
-    let updates = async {
+    // Sinyaller okuma sürerken de boşaltılır (bkz. `crate::pump`); biriken güncellemeler tek okumaya iner.
+    let (tx, rx) = async_channel::bounded::<()>(1);
+    let signals = async {
         let Ok(mut s) = klipper.receive_signal("clipboardHistoryUpdated").await else { return };
         while s.next().await.is_some() {
+            let _ = tx.try_send(());
+        }
+        tx.close();
+    };
+    let reads = async {
+        while rx.recv().await.is_ok() {
             read(&klipper).await;
         }
     };
+    let updates = futures_lite::future::zip(signals, reads);
     let cmds = async {
         while let Ok(cmd) = commands.recv().await {
             let r = match cmd {

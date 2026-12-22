@@ -234,7 +234,7 @@ pub async fn run(conn: zbus::Connection, sink: Sink, commands: async_channel::Re
 
 async fn run_inner(conn: zbus::Connection, sink: Sink, commands: async_channel::Receiver<Command>) -> zbus::Result<()> {
     let dbus = DBusProxy::new(&conn).await?;
-    let mut owners = dbus.receive_name_owner_changed().await?;
+    let owners = dbus.receive_name_owner_changed().await?;
     let changed_rule = MatchRule::builder()
         .msg_type(Type::Signal)
         .interface("org.freedesktop.DBus.Properties")?
@@ -242,9 +242,34 @@ async fn run_inner(conn: zbus::Connection, sink: Sink, commands: async_channel::
         .path(PATH)?
         .build();
     let seeked_rule = MatchRule::builder().msg_type(Type::Signal).interface(PLAYER)?.member("Seeked")?.path(PATH)?.build();
-    let mut changed = MessageStream::for_match_rule(changed_rule, &conn, Some(64)).await?;
-    let mut seeked = MessageStream::for_match_rule(seeked_rule, &conn, Some(16)).await?;
+    let changed = MessageStream::for_match_rule(changed_rule, &conn, Some(64)).await?;
+    let seeked = MessageStream::for_match_rule(seeked_rule, &conn, Some(16)).await?;
 
+    let signals = owners
+        .map(Ev::Owner)
+        .race(changed.filter_map(Result::ok).map(Ev::Changed))
+        .race(seeked.filter_map(Result::ok).map(Ev::Seeked));
+    let (tx, rx) = async_channel::unbounded();
+    crate::pump(Box::pin(signals), tx, follow(conn, dbus, sink, commands, rx)).await
+}
+
+enum Ev {
+    Owner(zbus::fdo::NameOwnerChanged),
+    Changed(zbus::Message),
+    Seeked(zbus::Message),
+    Cmd(Command),
+    Recheck,
+    End,
+}
+
+/// Oynatıcıları okur ve sinyalleri işler.
+async fn follow(
+    conn: zbus::Connection,
+    dbus: DBusProxy<'_>,
+    sink: Sink,
+    commands: async_channel::Receiver<Command>,
+    signals: async_channel::Receiver<Ev>,
+) -> zbus::Result<()> {
     let mut st = State { conn: conn.clone(), sink, players: Vec::new(), last_sent: None };
     for name in dbus.list_names().await? {
         if name.as_str().starts_with(PREFIX) {
@@ -252,15 +277,6 @@ async fn run_inner(conn: zbus::Connection, sink: Sink, commands: async_channel::
         }
     }
     st.publish();
-
-    enum Ev {
-        Owner(zbus::fdo::NameOwnerChanged),
-        Changed(zbus::Message),
-        Seeked(zbus::Message),
-        Cmd(Command),
-        Recheck,
-        End,
-    }
 
     // Uzunluğu bilinmeyen parça ve sıradaki yeniden okuma (bkz. RECHECK).
     let mut unknown: Option<(String, String)> = None;
@@ -275,22 +291,16 @@ async fn run_inner(conn: zbus::Connection, sink: Sink, commands: async_channel::
             recheck_at = unknown.as_ref().map(|_| Instant::now() + RECHECK[0]);
         }
         let ev = futures_lite::future::or(
+            async { signals.recv().await.unwrap_or(Ev::End) },
             futures_lite::future::or(
-                async { owners.next().await.map_or(Ev::End, Ev::Owner) },
-                async { changed.next().await.and_then(Result::ok).map_or(Ev::End, Ev::Changed) },
-            ),
-            futures_lite::future::or(
-                async { seeked.next().await.and_then(Result::ok).map_or(Ev::End, Ev::Seeked) },
-                futures_lite::future::or(
-                    async { commands.recv().await.map_or(Ev::End, Ev::Cmd) },
-                    async {
-                        match recheck_at {
-                            Some(t) => async_io::Timer::at(t).await,
-                            None => std::future::pending().await,
-                        };
-                        Ev::Recheck
-                    },
-                ),
+                async { commands.recv().await.map_or(Ev::End, Ev::Cmd) },
+                async {
+                    match recheck_at {
+                        Some(t) => async_io::Timer::at(t).await,
+                        None => std::future::pending().await,
+                    };
+                    Ev::Recheck
+                },
             ),
         )
         .await;
