@@ -5,6 +5,7 @@
 //! tek bir JSON nesnesi olarak yazıp kapanır. Pulse onu yalnız hava sayfası açılınca ve önbellek 30 dakikadan
 //! eskiyse çalıştırır; arka planda çekim yok. Önbellek `~/.cache/ro-pulse/weather.json`.
 
+use pulse_core::tr;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -76,8 +77,8 @@ fn fetch() -> Result<String, String> {
     let out = std::process::Command::new(helper()).output().map_err(|e| format!("ro-pulse-weather çalıştırılamadı: {e}"))?;
     match out.status.code() {
         Some(0) => Ok(String::from_utf8_lossy(&out.stdout).into_owned()),
-        Some(2) => Err("Konum seçilmedi. Sistem Ayarları › Görünüş ve Stil › Ro Pulse'tan seçin.".into()),
-        _ => Err(String::from_utf8_lossy(&out.stderr).trim().to_owned()).map_err(|e: String| if e.is_empty() { "Hava alınamadı".into() } else { e }),
+        Some(2) => Err(tr("No location chosen. Choose one in System Settings › Appearance & Style › Pulse.").into()),
+        _ => Err(String::from_utf8_lossy(&out.stderr).trim().to_owned()).map_err(|e: String| if e.is_empty() { tr("Could not get the weather").into() } else { e }),
     }
 }
 

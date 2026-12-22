@@ -11,9 +11,11 @@ pub mod event;
 pub mod ini;
 pub mod pulse;
 pub mod snapshot;
+mod tr;
 
 pub use config::{Accent, Animation, Art, Config, Duration as EventDuration, Edge, Expand, Fullscreen, Idle, Modules, Place, Placement, Position, Shape, Size, Surface};
 pub use dock::{Output, Rect, Spot};
 pub use event::{Device, DeviceKind, Event, Music, Notification, Playback, Screen, Urgency, Weather, WeatherDay};
 pub use pulse::{Page, Pulse, Timer, View};
+pub use tr::tr;
 pub use snapshot::{MusicState, PopupState, Snapshot, TimerState};

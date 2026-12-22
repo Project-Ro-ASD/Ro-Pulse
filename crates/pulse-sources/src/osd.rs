@@ -15,6 +15,7 @@
 //! tuşları, boşta karartma) `"(internal)"` kaynağıyla gelir: tuşlar zaten göstergeyi çağırır, karartma
 //! gösterilmez.
 
+use pulse_core::tr;
 use std::collections::HashMap;
 
 use futures_lite::StreamExt;
@@ -105,7 +106,7 @@ fn to_event(member: &str, msg: &zbus::Message) -> Option<Event> {
     };
     let on_off = |name: &str, icon: &str| -> Option<Event> {
         let (on,) = body.deserialize::<(bool,)>().ok()?;
-        Some(Event::OsdText(icon.into(), format!("{name} {}", if on { "açık" } else { "kapalı" })))
+        Some(Event::OsdText(icon.into(), format!("{name} {}", if on { tr("on") } else { tr("off") })))
     };
     Some(match member {
         "volumeChanged" => Event::Volume(pct(first_int()?)),
@@ -128,14 +129,14 @@ fn to_event(member: &str, msg: &zbus::Message) -> Option<Event> {
         }
         "wifiEnabledChanged" => on_off("Wi-Fi", "network-wireless")?,
         "bluetoothEnabledChanged" => on_off("Bluetooth", "preferences-system-bluetooth")?,
-        "touchpadEnabledChanged" => on_off("Dokunmatik yüzey", "input-touchpad")?,
-        "wwanEnabledChanged" => on_off("Mobil veri", "network-mobile")?,
+        "touchpadEnabledChanged" => on_off(tr("Touchpad"), "input-touchpad")?,
+        "wwanEnabledChanged" => on_off(tr("Mobile data"), "network-mobile")?,
         "powerProfileChanged" => {
             let (p,) = body.deserialize::<(String,)>().ok()?;
             let name = match p.as_str() {
-                "power-saver" => "Güç tasarrufu",
-                "balanced" => "Dengeli",
-                "performance" => "Performans",
+                "power-saver" => tr("Power saver"),
+                "balanced" => tr("Balanced"),
+                "performance" => tr("Performance"),
                 other => other,
             };
             Event::OsdText("battery-profile-balanced".into(), name.into())
