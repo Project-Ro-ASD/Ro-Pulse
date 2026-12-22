@@ -134,7 +134,7 @@ const OWN_ID_BASE: u32 = u32::MAX - 1_000_000;
 const HISTORY_MAX: usize = 50;
 const CLIP_MAX: usize = 20;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Pulse {
     pub config: Config,
 

@@ -109,10 +109,11 @@ QVariantMap presetValues(const QString &name)
     return {};
 }
 
-// Hazır ayarlar görünüm ve davranıştır: Pulse'u açıp kapatmaz, Kontrol Merkezi ile yerleşime dokunmaz.
+// Hazır ayarlar görünüm ve davranıştır: Pulse'u açıp kapatmaz, Kontrol Merkezi ile yerleşime ve adanın ekranına
+// dokunmaz. PositionX yalnız sürüklenen adada (Position=free) anlamlıdır.
 bool presetItem(const QString &name)
 {
-    return name != u"Enabled"_s && !name.startsWith(u"Place"_s);
+    return name != u"Enabled"_s && name != u"Output"_s && name != u"PositionX"_s && !name.startsWith(u"Place"_s);
 }
 
 // kconfig_compiler names the property after the entry with a lowercase first letter.
@@ -146,6 +147,15 @@ RoPulse::RoPulse(QObject *parent, const KPluginMetaData &data)
         }
     }
     updateCurrentPreset();
+
+    // Ada sürüklenince Pulse yeni yerini yazar; sayfa açıksa onu göstersin. Kaydedilmemiş değişiklik varsa
+    // dokunulmaz: KConfig yalnız sayfada değişen anahtarları yazdığı için sürüklenen yer yine de ezilmez.
+    m_watcher = KConfigWatcher::create(settings()->sharedConfig());
+    connect(m_watcher.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group, const QByteArrayList &names) {
+        if (group.name() == u"General"_s && (names.contains("Position") || names.contains("Edge") || names.contains("PositionX") || names.contains("Output")) && !needsSave()) {
+            load();
+        }
+    });
 }
 
 RoPulse::~RoPulse() = default;
@@ -197,6 +207,14 @@ void RoPulse::applyPreset(const QString &name)
         }
         settings()->setProperty(propertyName(item->name()).constData(), values.value(item->name(), item->getDefault()));
     }
+}
+
+void RoPulse::resetPosition()
+{
+    settings()->setPosition(settings()->defaultPositionValue());
+    settings()->setEdge(settings()->defaultEdgeValue());
+    settings()->setPositionX(settings()->defaultPositionXValue());
+    settings()->setOutput(QString());
 }
 
 QString RoPulse::weatherSource() const

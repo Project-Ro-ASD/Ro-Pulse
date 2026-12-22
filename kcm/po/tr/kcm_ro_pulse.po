@@ -246,8 +246,8 @@ msgid "Never show"
 msgstr "Hiç gösterme"
 
 msgctxt "@label:spinbox"
-msgid "Hide the top line after:"
-msgstr "Üstteki çizgiyi gizle:"
+msgid "Hide the line after:"
+msgstr "Çizgiyi gizle:"
 
 msgctxt "@item:valuesuffix spinbox"
 msgid "%1 second"
@@ -388,8 +388,8 @@ msgid "Use Pulse"
 msgstr "Pulse'u kullan"
 
 msgctxt "@info"
-msgid "The live island at the top of the screen."
-msgstr "Ekranın üstündeki canlı ada."
+msgid "The live island at the edge of the screen."
+msgstr "Ekranın kenarındaki canlı ada."
 
 msgctxt "@info"
 msgid ""
@@ -454,3 +454,35 @@ msgstr "Yeni parçada kısa göster"
 msgctxt "@item:inlistbox island while music plays"
 msgid "Keep the track visible"
 msgstr "Parçayı hep göster"
+
+msgctxt "@item:inlistbox island position"
+msgid "Bottom left"
+msgstr "Sol alt"
+
+msgctxt "@item:inlistbox island position"
+msgid "Bottom center"
+msgstr "Alt orta"
+
+msgctxt "@item:inlistbox island position"
+msgid "Bottom right"
+msgstr "Sağ alt"
+
+msgctxt "@item:inlistbox island position"
+msgid "Where you dragged it (top)"
+msgstr "Sürüklediğiniz yer (üst)"
+
+msgctxt "@item:inlistbox island position"
+msgid "Where you dragged it (bottom)"
+msgstr "Sürüklediğiniz yer (alt)"
+
+msgctxt "@action:button"
+msgid "Reset position"
+msgstr "Yeri sıfırla"
+
+msgctxt "@info"
+msgid "On the primary screen. Drag the island to move it along the top or bottom edge, or to another screen."
+msgstr "Birincil ekranda. Adayı sürükleyerek üst ya da alt kenar boyunca kaydırabilir, başka bir ekrana taşıyabilirsiniz."
+
+msgctxt "@info %1 is a connector name such as HDMI-A-1"
+msgid "On screen %1; while it is disconnected, on the primary screen. Drag the island to move it."
+msgstr "%1 ekranında; o ekran takılı değilken birincil ekranda. Adayı sürükleyerek taşıyabilirsiniz."

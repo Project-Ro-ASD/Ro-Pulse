@@ -1,6 +1,6 @@
 # Ro Pulse
 
-Ekranın üst ortasında duran canlı ada. Çalan müziği, ses ve parlaklık değişimlerini, bildirimleri, panoyu,
+Ekranın üst ortasında duran, sürüklenerek üst ya da alt kenarda istenen yere taşınabilen canlı ada. Çalan müziği, ses ve parlaklık değişimlerini, bildirimleri, panoyu,
 hava durumunu, zamanlayıcıyı ve Bluetooth cihazlarını tek bir küçük yüzeyde gösterir. Olay gelince genişler,
 iş bitince küçülür.
 

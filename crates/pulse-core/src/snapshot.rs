@@ -9,7 +9,8 @@
 
 use std::time::Duration;
 
-use crate::config::Config;
+use crate::config::{Config, Position};
+use crate::dock::nearest;
 use crate::event::{Device, Playback, Urgency};
 use crate::pulse::{Page, Pulse, View};
 
@@ -105,13 +106,15 @@ pub fn page_name(p: Page) -> &'static str {
     }
 }
 
+/// `position` yalnız `left`, `center` ve `right` olur: serbest konum en yakınına iner.
 pub fn style_of(c: &Config) -> Vec<(&'static str, &'static str)> {
+    let position = if c.position == Position::Free { nearest(c.position_x) } else { c.position };
     vec![
         ("surface", c.surface.key()),
         ("accent", c.accent.key()),
         ("shape", c.shape.key()),
         ("size", c.size.key()),
-        ("position", c.position.key()),
+        ("position", position.key()),
         ("art", c.art.key()),
         ("animation", c.animation.key()),
     ]
