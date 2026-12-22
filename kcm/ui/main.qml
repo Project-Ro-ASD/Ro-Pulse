@@ -39,6 +39,9 @@ KCM.SimpleKCM {
 
     property string hoveredPreset: ""
 
+    // Widest an item can be without running out of a narrow page (or a high scale).
+    readonly property real roomWidth: width - Kirigami.Units.gridUnit * 3
+
     function presetDescription(name) {
         const preset = root.presets.find(p => p.name === name);
         return preset ? preset.description : "";
@@ -84,11 +87,13 @@ KCM.SimpleKCM {
         }
 
         ColumnLayout {
+            Layout.fillWidth: true
             Layout.maximumWidth: Kirigami.Units.gridUnit * 30
             spacing: Kirigami.Units.smallSpacing
 
             GridLayout {
-                columns: 4
+                // Fewer columns in a narrow window or at a high scale
+                columns: root.width >= Kirigami.Units.gridUnit * 28 ? 4 : 2
                 rowSpacing: Kirigami.Units.smallSpacing
                 columnSpacing: Kirigami.Units.smallSpacing
 
@@ -470,7 +475,7 @@ KCM.SimpleKCM {
         QQC2.TextField {
             id: weatherSearchField
             Kirigami.FormData.label: i18nc("@label:textbox", "Location:")
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+            Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 18, root.roomWidth)
             placeholderText: i18nc("@info:placeholder", "Search for a city")
             Component.onCompleted: text = kcm.weatherPlace
             onTextEdited: weatherSearchDelay.restart()
@@ -519,7 +524,7 @@ KCM.SimpleKCM {
         }
 
         QQC2.Label {
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+            Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 18, root.roomWidth)
             visible: text.length > 0
             wrapMode: Text.Wrap
             opacity: 0.7
@@ -540,7 +545,7 @@ KCM.SimpleKCM {
         }
 
         QQC2.Label {
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 18
+            Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 18, root.roomWidth)
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
             opacity: 0.7
@@ -575,6 +580,8 @@ KCM.SimpleKCM {
         id: checkBox
 
         required property string settingName
+
+        Layout.maximumWidth: root.roomWidth
 
         KCM.SettingStateBinding {
             configObject: kcm.settings

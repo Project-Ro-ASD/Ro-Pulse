@@ -11,6 +11,7 @@
 //! - Ses + müzik ve bildirim kartında imleç adanın üstündeyse süre durur, ayrılınca 0,9 sn sonra kapanır.
 //! - Olay süresi ayarı tüm süreleri çarpar.
 
+use crate::tr;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::config::{Config, Fullscreen, Idle, MusicView};
@@ -561,8 +562,8 @@ impl Pulse {
                     id: OWN_ID_BASE - self.own_ids,
                     app: "Ro Pulse".into(),
                     icon: "chronometer".into(),
-                    summary: "Süre doldu".into(),
-                    body: format!("{} zamanlayıcı bitti.", format_minutes(total)),
+                    summary: tr("Time is up").into(),
+                    body: tr("The {} timer has finished.").replacen("{}", &format_minutes(total), 1),
                     actions: vec![],
                     urgency: Urgency::Normal,
                     time: unix_now(),
@@ -726,7 +727,7 @@ fn browser_key(app_id: &str) -> Option<&'static str> {
 
 pub fn format_minutes(d: Duration) -> String {
     let s = d.as_secs();
-    if s % 60 == 0 { format!("{} dakikalık", s / 60) } else { format!("{}:{:02}", s / 60, s % 60) }
+    if s % 60 == 0 { format!("{} {}", s / 60, tr("minute")) } else { format!("{}:{:02}", s / 60, s % 60) }
 }
 
 pub fn unix_now() -> u64 {
@@ -1008,7 +1009,7 @@ mod tests {
         assert!(p.tick(ms(t, 100_001)));
         assert!(p.timer.is_none());
         assert_eq!(p.view(), View::Notification);
-        assert_eq!(p.notifications[0].summary, "Süre doldu");
+        assert_eq!(p.notifications[0].summary, tr("Time is up"));
     }
 
     #[test]
