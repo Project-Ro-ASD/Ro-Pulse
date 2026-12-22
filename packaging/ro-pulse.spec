@@ -6,7 +6,7 @@
 %global debug_package %{nil}
 
 Name:           ro-pulse
-Version:        %{?ro_version}%{!?ro_version:0.1.7}
+Version:        %{?ro_version}%{!?ro_version:0.1.8}
 Release:        1%{?dist}
 Summary:        Live island at the top of the screen for Ro-ASD
 # Pulse GPL-3.0-or-later; gömülü Rust kitaplıkları çoğunlukla MIT ya da Apache-2.0 (bkz. vendor/*/LICENSE*).
@@ -121,6 +121,10 @@ install -Dm0644 kwin/ro-pulse-covered/contents/code/main.js %{buildroot}%{_datad
 %{_datadir}/kwin/scripts/ro-pulse-covered/
 
 %changelog
+* Tue Dec 22 2026 Hasan Hüseyin Öksüz <94225245+Hynkzz@users.noreply.github.com> - 0.1.8-1
+- Art arda çok sayıda sinyal gelince ada artık kilitlenmez (pano, müzik, Bluetooth).
+- Çok büyük albüm kapağı ve çok uzun pano metni belleği şişirmez.
+
 * Tue Dec 22 2026 Hasan Hüseyin Öksüz <94225245+Hynkzz@users.noreply.github.com> - 0.1.7-1
 - Ada basılı tutulup üst ya da alt kenara ve başka ekrana taşınabilir; yeri hatırlanır.
 - Ayarlara alt kenar konumları ve "Yeri sıfırla" eklendi.
